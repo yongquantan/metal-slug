@@ -142,14 +142,15 @@ export function scores(suspend, canvas) {
       status.textContent = 'Copy this link and share it privately.';
     }
   };
-  function resetRoom() {
+  function setRoom(id) {
     pending?.abort();
     pending = null;
-    room = null;
+    room = id;
     list.replaceChildren();
     status.textContent = '';
     for (const button of actions) button.disabled = false;
     show();
+    if (room && dialog.open) sync(room);
   }
   get('leave-board').onclick = () => {
     try {
@@ -157,10 +158,10 @@ export function scores(suspend, canvas) {
     } catch {
       saved = false;
     }
-    resetRoom();
+    setRoom(null);
   };
   window.addEventListener('storage', event => {
-    if (event.key === 'riptide.room' || event.key === null) resetRoom();
+    if (event.key === 'riptide.room' || event.key === null) setRoom(event.newValue);
     if (event.key === 'riptide.best' && validScore(Number(event.newValue))) {
       best = Math.max(best, Number(event.newValue));
       get('best').textContent = best.toLocaleString();
