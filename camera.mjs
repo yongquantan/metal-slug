@@ -22,8 +22,9 @@ function texture(name) {
 
 function atlas(sheet, frame) {
   const map = texture(sheet);
-  map.repeat.set(1 / 3, .5);
-  map.offset.set(frame % 3 / 3, frame < 3 ? .5 : 0);
+  const height = map.image.width / 3 / map.image.height;
+  map.repeat.set(1 / 3, height);
+  map.offset.set(frame % 3 / 3, 1 - (1 + Math.floor(frame / 3)) * height);
   return map;
 }
 
