@@ -4,7 +4,18 @@ import { sound, enableAudio, muted, toggleSound } from './audio.mjs';
 
 const game = new Game(sound);
 const canvas = document.querySelector('canvas');
-const draw = await renderer(canvas);
+async function boot() {
+  try {
+    const draw = await renderer(canvas);
+    requestAnimationFrame(now => frame(now, draw));
+  } catch (error) {
+    const alert = document.createElement('p');
+    alert.role = 'alert';
+    alert.textContent = 'Could not start Riptide. ' + error.message;
+    canvas.parentElement.replaceChildren(alert);
+    for (const b of document.querySelectorAll('main button')) b.disabled = true;
+  }
+}
 const cabinet = document.querySelector('main');
 const keys = new Set();
 const pressed = new Set();
@@ -172,7 +183,7 @@ document.addEventListener('visibilitychange', () => {
 const interval = 1000 / 60;
 let last = performance.now(), sample = last, frames = 0, accumulator = 0;
 let mode, riding;
-function frame(now) {
+function frame(now, draw) {
   accumulator += Math.min(100, Math.max(0, now - last));
   last = now;
   while (accumulator >= interval) {
@@ -200,6 +211,6 @@ function frame(now) {
     sample = now;
     frames = 0;
   }
-  requestAnimationFrame(frame);
+  requestAnimationFrame(next => frame(next, draw));
 }
-requestAnimationFrame(frame);
+boot();

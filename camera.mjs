@@ -46,7 +46,10 @@ export class Camera {
     this.queue = [];
     this.scene = new T.Scene();
     this.lens = new T.PerspectiveCamera(Math.atan(H / (2 * focal)) * 360 / Math.PI, W / H, .1, 120);
-    this.gl = new T.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+    const surface = document.createElement('canvas');
+    const context = surface.getContext('webgl2', { powerPreference: 'high-performance' });
+    if (!context) throw new Error('WebGL 2 is required. Enable graphics acceleration or try another browser, then reload.');
+    this.gl = new T.WebGLRenderer({ canvas: surface, context });
     this.gl.setSize(768, 398, false);
     const canvas = this.gl.domElement;
     canvas.className = 'world';

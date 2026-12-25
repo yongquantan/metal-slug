@@ -49,7 +49,7 @@ function enemy(v, g, e) {
 export function actors(v, game) {
   const { p, tick, rescue, boss } = game;
   for (const e of game.enemies) {
-    if (e.z < p.z - 2 || e.z > p.z + 44 || !game.vulnerable(e)) continue;
+    if (e.z < v.z + .35 || e.z > p.z + 44 || !game.vulnerable(e)) continue;
     enemy(v, game, e);
   }
   if (!rescue.freed && rescue.z > p.z - 2) {
