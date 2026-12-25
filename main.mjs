@@ -139,7 +139,9 @@ function frame(now) {
   draw(game);
   frames++;
   if (now - sample >= 1000) {
-    fps.textContent = Math.round(frames * 1000 / (now - sample));
+    const rate = Math.round(frames * 1000 / (now - sample));
+    fps.textContent = rate;
+    fps.parentElement.classList.toggle('slow', rate < 59);
     sample = now;
     frames = 0;
   }

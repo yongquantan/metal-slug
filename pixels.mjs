@@ -57,16 +57,31 @@ const glyphs = [
   '00000000000606','04040404040004','0e110102040004',
 ].map(hex => hex.match(/../g).map(n => parseInt(n, 16)));
 
-export function label(c, text, x, y, color = cream, scale = 1, center = false) {
-  const str = String(text).toUpperCase();
-  if (center) x -= Math.floor((str.length * 6 - 1) * scale / 2);
-  for (const char of str) {
-    const rows = glyphs[alphabet.indexOf(char)];
-    if (rows) rows.forEach((bits, j) => {
+const fonts = new Map();
+function font(color) {
+  if (fonts.has(color)) return fonts.get(color);
+  const sheet = document.createElement('canvas');
+  sheet.width = glyphs.length * 6;
+  sheet.height = 7;
+  const c = sheet.getContext('2d');
+  glyphs.forEach((rows, index) => {
+    rows.forEach((bits, j) => {
       for (let i = 0; i < 5; i++) {
-        if (bits & (16 >> i)) box(c, x + i * scale, y + j * scale, scale, scale, color);
+        if (bits & (16 >> i)) box(c, index * 6 + i, j, 1, 1, color);
       }
     });
+  });
+  fonts.set(color, sheet);
+  return sheet;
+}
+
+export function label(c, text, x, y, color = cream, scale = 1, center = false) {
+  const str = String(text).toUpperCase();
+  const sheet = font(color);
+  if (center) x -= Math.floor((str.length * 6 - 1) * scale / 2);
+  for (const char of str) {
+    const index = alphabet.indexOf(char);
+    if (index !== -1) c.drawImage(sheet, index * 6, 0, 5, 7, x, y, 5 * scale, 7 * scale);
     x += 6 * scale;
   }
 }

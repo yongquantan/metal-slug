@@ -46,6 +46,19 @@ const gun = [
   '...xxxxxx.............',
 ];
 
+const glove = ['.xxxx...', 'xccacxx.', 'xaatsbsx', '.xttnbnx', '..xxxxx.'];
+const sprites = new Map();
+function stamp(c, x, y, rows) {
+  if (!sprites.has(rows)) {
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(...rows.map(row => row.length));
+    canvas.height = rows.length;
+    sprite(canvas.getContext('2d'), 0, 0, rows, palette);
+    sprites.set(rows, canvas);
+  }
+  c.drawImage(sprites.get(rows), x, y);
+}
+
 function flash(c, x, y) {
   poly(c, '#ff6f23', x, y - 5, x + 4, y - 3, x + 12, y - 6, x + 9, y - 1,
     x + 17, y, x + 8, y + 2, x + 11, y + 6, x, y + 3);
@@ -73,15 +86,15 @@ export function hero(c, p, tick) {
     box(c, -4 - i, y + 1, 1, 3, '#ff4421');
     box(c, -4 - i, y + 1, 1, 1, '#ff962c');
   }
-  sprite(c, -9, -17, torso, palette);
-  sprite(c, -8, -29, helmet, palette);
+  stamp(c, -9, -17, torso);
+  stamp(c, -8, -29, helmet);
   c.save();
   c.translate(1, -15);
   if (p.up) c.rotate(-Math.PI / 2);
   const recoil = p.fire >= 4 ? -2 : 0;
-  sprite(c, recoil, -4, gun, palette);
+  stamp(c, recoil, -4, gun);
   if (recoil) flash(c, 20, -1);
-  sprite(c, -6, -1, ['.xxxx...', 'xccacxx.', 'xaatsbsx', '.xttnbnx', '..xxxxx.'], palette);
+  stamp(c, -6, -1, glove);
   c.restore();
 }
 
@@ -110,7 +123,7 @@ const robot = [
 
 function sentry(c, e) {
   const walk = Math.round(Math.sin(e.age * .25) * 2);
-  sprite(c, -8, -10 + Math.abs(walk), robot, palette);
+  stamp(c, -8, -10 + Math.abs(walk), robot);
   for (const d of [-1, 1]) {
     box(c, d * (5 + walk) - 3, 9, 7, 5, ink);
     box(c, d * (5 + walk) - 2, 10, 5, 2, '#6b6571');
