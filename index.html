@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#090e16">
+  <title>Riptide — Run &amp; Gun</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23ff652b' d='M3 5h28l-4 6H3zm0 8h22l-4 6H3zm0 8h16l-4 6H3z'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<main id="cabinet">
+  <header>
+    <h1>
+      <svg viewBox="0 0 214 34" role="img" aria-label="Riptide">
+        <g transform="translate(9 2) skewX(-14)" fill="currentColor" fill-rule="evenodd">
+          <path fill="#ff672f" d="M0 0h32v8H6zM8 11h24v8H14zM16 22h16v8H22z"/>
+          <path d="M37 0h22v3h3v13h-4v4h4v10h-9v-9h-7v9h-9zm9 7v7h7V7zM66 0h9v30h-9zM79 0h22v3h3v16h-3v3H88v8h-9zm9 7v8h7V7zM107 0h25v8h-8v22h-9V8h-8zM135 0h9v30h-9zM148 0h21v3h4v24h-4v3h-21zm9 7v16h7V7zM177 0h24v7h-15v5h12v6h-12v5h15v7h-24z"/>
+        </g>
+      </svg>
+    </h1>
+    <div id="meter" aria-label="Frame rate"><span id="fps">--</span> FPS</div>
+    <div class="tools">
+      <button id="sound" aria-label="Mute sound" title="Mute sound (M)">
+        <svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z"/><path class="on" d="M16 9q3 3 0 6m3-9q6 6 0 12"/><path class="off" d="m16 9 6 6m0-6-6 6"/></svg>
+      </button>
+      <button id="pause" aria-label="Pause" title="Pause (P)">
+        <svg viewBox="0 0 24 24"><path class="on" d="M6 5h3v14H6zm9 0h3v14h-3z" fill="currentColor"/><path class="off" d="m6 4 13 8-13 8z" fill="currentColor"/></svg>
+      </button>
+      <button id="full" aria-label="Enter fullscreen" title="Enter fullscreen (F)">
+        <svg viewBox="0 0 24 24"><path class="on" d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/><path class="off" d="M4 10h6V4m4 0v6h6m0 4h-6v6m-4 0v-6H4"/></svg>
+      </button>
+    </div>
+  </header>
+  <div class="screen">
+    <div id="instruments"><span></span><span></span></div>
+    <canvas width="1152" height="596" aria-label="Riptide. Move with WASD, fire with J, beat the boss in each stage." tabindex="0"></canvas>
+    <div id="notice"></div>
+    <button id="launch" hidden>Tap to start</button>
+  </div>
+  <nav aria-label="Game controls">
+    <button id="stick" aria-label="Move in any direction"><span></span></button>
+    <div class="move"><button data-key="up">W</button><button data-key="left">A</button><button data-key="down">S</button><button data-key="right">D</button>Move</div>
+    <button data-key="jump"><kbd>Space</kbd>Jump</button>
+    <button data-key="fire"><kbd>J</kbd>Fire</button>
+    <button data-key="special"><kbd>K</kbd><span>Grenade</span></button>
+    <button data-key="ride"><kbd>E</kbd><span>Tank</span></button>
+  </nav>
+</main>
+<script type="module" src="./main.mjs"></script>
+</body>
+</html>
