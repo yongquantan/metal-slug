@@ -293,6 +293,10 @@ export class Game {
 
   damage(e, amount) {
     if (!this.vulnerable(e)) return;
+    if (e === this.boss && this.index === 1 && e.turret) {
+      const barrage = this.hazards.find(h => h.lane !== undefined);
+      if (barrage && Math.abs(this.p.x - barrage.lane) > 1.65) amount *= .25;
+    }
     e.hp -= amount;
     e.flash = 4;
     if (e.hp > 0) return;

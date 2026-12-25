@@ -223,6 +223,9 @@ test('Ironclad leaves a reachable safe lane and punishes standing still', () => 
     run(g, 1, ['fire']);
     assert.equal(g.hazards[0].lane, 4);
     run(g, 40, dodge ? ['right'] : []);
+    const before = g.boss.hp;
+    g.damage(g.boss, 12);
+    assert.equal(before - g.boss.hp, dodge ? 12 : 3);
     run(g, 25);
     assert.equal(g.p.hp, dodge ? 6 : 3);
   }
@@ -296,6 +299,10 @@ test('beat all three missions, survive the ambushes and restart using player inp
       const board = t && t.z >= p.z && (!p.ride || t.armor > p.ride.armor);
       const held = ['up', 'fire'];
       if (g.boss.age) held.push('special');
+      const barrage = g.hazards.find(h => h.lane !== undefined);
+      if (barrage && Math.abs(barrage.lane - p.x) > .2) {
+        held.push(barrage.lane < p.x ? 'left' : 'right');
+      }
       if (g.lock === 479) gates++;
       run(g, 1, held, board ? ['ride'] : []);
       if (g.mode !== 'playing') break;

@@ -163,7 +163,7 @@ export async function renderer(canvas) {
       const offset = warning.lane - game.p.x;
       const safe = Math.abs(offset) <= 1.65;
       cue = warning.dodge ? 'DODGE  ' + warning.dodge :
-        safe ? 'SAFE LANE' : 'SAFE LANE  ' + (offset < 0 ? 'LEFT' : 'RIGHT');
+        safe ? 'SAFE LANE  /  ARMOR EXPOSED' : 'SAFE LANE  ' + (offset < 0 ? 'LEFT' : 'RIGHT');
       if (!compact.matches) tag(c, { x: W / 2, y: 119 }, cue, safe ? '#88ffbd' : '#ffae70');
     }
     if (compact.matches) phoneHud(game, cue);
