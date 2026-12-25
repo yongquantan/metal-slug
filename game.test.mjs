@@ -27,6 +27,18 @@ test('held MG fires repeatedly without using missiles', () => {
   assert.equal(game.p.missiles, 10);
 });
 
+test('a full launcher leaves the missile pickup until ammo is spent', () => {
+  const g = new Game();
+  const crate = g.items.find(item => item.type === 'rockets');
+  g.p.x = crate.x;
+  g.p.missiles = 30;
+  g.step(actions('right'), actions());
+  assert.ok(g.items.includes(crate));
+  g.step(actions('rocket'), actions());
+  assert.equal(g.p.missiles, 30);
+  assert.ok(!g.items.includes(crate));
+});
+
 test('Enemy Chaser steers toward and destroys a moving airborne target', () => {
   const game = new Game();
   game.enemies = [];

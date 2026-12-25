@@ -176,7 +176,10 @@ export class Game {
       if (item.type === 'aid') {
         if (p.hp === 6) return true;
         p.hp = Math.min(6, p.hp + 3);
-      } else p.missiles = Math.min(30, p.missiles + 4);
+      } else {
+        if (p.missiles === 30) return true;
+        p.missiles = Math.min(30, p.missiles + 4);
+      }
       this.sound('load');
       return false;
     });
