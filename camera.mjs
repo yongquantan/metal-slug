@@ -5,7 +5,7 @@ import { Rook } from './rook.mjs';
 const focal = 674;
 const art = {};
 export async function loadArt() {
-  await Promise.all(['port','refinery','fortress','sites','ground','props','fx','units','pilot','bosses','armor'].map(async name => {
+  await Promise.all(['port','refinery','fortress','sites','ground','props','fx','units','pilot','standing','bosses','armor'].map(async name => {
     const img = new Image();
     img.src = './art/' + name + '.webp';
     await img.decode();
@@ -70,7 +70,7 @@ export class Camera {
     const sun = this.sun = new T.DirectionalLight(0xffdfa8, 2.1);
     sun.position.set(9, 8, -5);
     this.skyLight = new T.HemisphereLight(0xfffff6, 0x927757, 1.4);
-    this.scene.add(sun, this.skyLight);
+    this.scene.add(sun, sun.target, this.skyLight);
     const rim = new T.DirectionalLight(0xc4dcff, 1.15);
     rim.position.set(-5, 4, 2);
     this.scene.add(rim);
@@ -82,7 +82,6 @@ export class Camera {
       Object.assign(sun.shadow.camera, { left: -10, right: 10, top: 10, bottom: -10, far: 46 });
       sun.shadow.camera.updateProjectionMatrix();
       sun.shadow.normalBias = .018;
-      this.scene.add(sun.target);
     }
     const sand = texture('ground');
     sand.wrapS = sand.wrapT = T.RepeatWrapping;
@@ -135,6 +134,7 @@ export class Camera {
       const t = game.tanks[index];
       const active = t && t.armor && (p.ride === t || t.z > p.z - 2 && t.z < p.z + 46);
       tank.update(game, t, !!active);
+      if (active && p.ride === t) this.muzzle = tank.muzzle.position.clone().applyMatrix4(tank.gun.matrixWorld);
       if (active) this.contactAt(p.ride === t ? p.x : t.x, p.ride === t ? p.z : t.z, 6, 5.4);
     });
   }

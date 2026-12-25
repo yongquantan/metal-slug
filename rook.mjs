@@ -102,6 +102,7 @@ export class Rook {
       part(head, orb, 0xfff4ae, side * .43, .73, -1.03, .17, .17, .08);
     }
     const gun = this.gun = joint(head, 0, .41, -.8);
+    this.muzzle = joint(gun, 0, 0, -1.72);
     for (const [z, d, w, color] of [[0,.52,.72,dark],[-.54,1,.46,steel],[-.91,.22,.53,brass],[-1.25,.54,.62,olive],[-1.55,.08,.65,dark],[-1.6,.03,.47,rubber]]) {
       part(gun, drum, color, 0, 0, z, w, d, w, pi / 2);
     }
