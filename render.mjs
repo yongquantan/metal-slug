@@ -131,7 +131,7 @@ function markers(c, v, game) {
     }
   }
   for (const s of game.shots) {
-    if (s.type !== 'enemy' || s.z < p.z - 1 || s.z > p.z + 30) continue;
+    if (s.type !== 'enemy' || s.z <= v.z + .1 || s.z > p.z + 30) continue;
     const a = v.project(s.x, s.y, s.z);
     const radius = Math.min(8, Math.ceil(a.scale * .11) + 2);
     disc(c, a.x, a.y, radius, ink);
