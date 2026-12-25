@@ -1,0 +1,100 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Game, floor, stages } from './game.mjs';
+
+const actions = (...names) => new Set(names);
+
+test('ready and pause freeze combat; a jump can land on a platform', () => {
+  const game = new Game();
+  game.step(actions(), actions());
+  assert.equal(game.enemies[0].age, 0);
+  game.p.x = 310;
+  game.step(actions(), actions('jump'));
+  game.pause();
+  const state = JSON.stringify(game);
+  for (let i = 0; i < 30; i++) game.step(actions('fire'), actions());
+  assert.equal(JSON.stringify(game), state);
+  game.pause();
+  for (let i = 0; i < 42; i++) game.step(actions(), actions());
+  assert.equal(game.p.y, stages[0].platforms[0][1]);
+  assert.equal(game.p.grounded, true);
+});
+
+test('held MG fires repeatedly without using missiles', () => {
+  const game = new Game();
+  for (let i = 0; i < 16; i++) game.step(actions('fire'), actions());
+  assert.equal(game.shots.filter(s => s.type === 'mg').length, 4);
+  assert.equal(game.p.missiles, 10);
+});
+
+test('Enemy Chaser steers toward and destroys a moving airborne target', () => {
+  const game = new Game();
+  game.enemies = [];
+  const drone = game.spawn('drone', 230);
+  game.step(actions('rocket'), actions());
+  const rocket = game.shots[0];
+  const angle = rocket.angle;
+  for (let i = 0; i < 58; i++) game.step(actions(), actions());
+  assert.notEqual(rocket.angle, angle);
+  assert.notEqual(drone.x, drone.home);
+  assert.ok(drone.hp <= 0);
+  assert.equal(game.p.missiles, 9);
+});
+
+test('tank can be parked, remounted and destroyed without consuming pilot HP', () => {
+  const game = new Game();
+  const tank = game.tanks[0];
+  tank.x = game.p.x;
+  game.step(actions('right'), actions('ride'));
+  assert.equal(game.p.ride, tank);
+  game.step(actions(), actions('ride'));
+  assert.equal(game.p.ride, null);
+  assert.equal(tank.x, game.p.x);
+  assert.ok(game.p.y < floor);
+  for (let i = 0; i < 40; i++) game.step(actions(), actions());
+  game.step(actions(), actions('ride'));
+  const armor = tank.armor;
+  for (let i = 0; i < armor; i++) {
+    game.p.immune = 0;
+    game.hurt();
+  }
+  assert.equal(game.p.ride, null);
+  assert.equal(tank.armor, 0);
+  assert.equal(game.p.hp, 6);
+});
+
+test('a continue resets only the failed stage and its score', () => {
+  const game = new Game();
+  game.load(1, 5000);
+  game.score += 50;
+  game.p.hp = 1;
+  game.hurt();
+  assert.equal(game.mode, 'lost');
+  for (let i = 0; i < 60; i++) game.step(actions(), actions());
+  game.start();
+  assert.equal(game.index, 1);
+  assert.equal(game.score, 5000);
+  assert.equal(game.p.hp, 6);
+});
+
+test('a full input-only run can beat every boss, then restart', () => {
+  const g = new Game();
+  for (let stage = 0; stage < stages.length; stage++) {
+    g.start();
+    assert.equal(g.index, stage);
+    for (let i = 0; i < 5400 && g.mode === 'playing'; i++) {
+      const keys = actions('fire');
+      if (g.p.x < g.stage.length - 330) keys.add('right');
+      if (g.boss.age || i % 96 === 0) keys.add('rocket');
+      const enter = g.nearby && (!g.p.ride || g.nearby.armor > g.p.ride.armor);
+      g.step(keys, enter ? actions('ride') : actions());
+    }
+    assert.equal(g.mode, stage === 2 ? 'won' : 'clear', g.stage.name);
+    assert.equal(g.ambushes.length, 0);
+    assert.ok(g.boss.hp <= 0);
+    for (let i = 0; i < 60; i++) g.step(actions(), actions());
+  }
+  g.start();
+  assert.equal(g.index, 0);
+  assert.equal(g.score, 0);
+});
