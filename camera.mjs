@@ -9,15 +9,15 @@ export async function loadArt() {
     const img = new Image();
     img.src = './art/' + name + '.webp';
     await img.decode();
-    art[name] = img;
+    const map = new T.Texture(img);
+    map.colorSpace = T.SRGBColorSpace;
+    map.needsUpdate = true;
+    art[name] = map;
   }));
 }
 
 function texture(name) {
-  const map = new T.Texture(art[name]);
-  map.colorSpace = T.SRGBColorSpace;
-  map.needsUpdate = true;
-  return map;
+  return art[name].clone();
 }
 
 function atlas(sheet, frame) {
@@ -43,7 +43,8 @@ function contactMap() {
 export class Camera {
   constructor(c) {
     this.c = c;
-    this.queue = [];
+    this.sprites = new Map();
+    this.disc = new T.CircleGeometry(.5, 16);
     this.scene = new T.Scene();
     this.lens = new T.PerspectiveCamera(Math.atan(H / (2 * focal)) * 360 / Math.PI, W / H, .1, 120);
     const surface = document.createElement('canvas');
@@ -127,7 +128,11 @@ export class Camera {
     this.sun.color.set([0xffdfa8, 0xff8c47, 0xa6caff][i]);
     this.skyLight.color.set([0xfffff6, 0xffcfa2, 0x92a6c5][i]);
     this.road.material.color.set([0xffffff, 0xe8b490, 0x627190][i]);
-    this.queue.length = this.blocks.count = 0;
+    this.blocks.count = 0;
+    for (const pool of this.sprites.values()) {
+      for (let i = 0; i < pool.count; i++) pool.meshes[i].visible = false;
+      pool.count = 0;
+    }
     this.rings.count = 0;
     for (const mesh of this.props.values()) mesh.count = 0;
     this.tanks.forEach((tank, index) => {
@@ -204,12 +209,6 @@ export class Camera {
     return { x: W * (1 + a.x) / 2, y: H * (1 - a.y) / 2, scale: focal / Math.max(.12, z - this.z) };
   }
 
-  plane(x, y, z, paint) {
-    if (z - this.z < .35 || z - this.z > 80) return;
-    const a = this.project(x, y, z);
-    this.queue.push({ z, a, paint });
-  }
-
   flush() {
     this.rings.visible = this.rings.count > 0;
     if (this.rings.visible) {
@@ -223,22 +222,65 @@ export class Camera {
       if (mesh.visible) mesh.instanceMatrix.needsUpdate = true;
     }
     this.gl.render(this.scene, this.lens);
-    this.queue.sort((a, b) => b.z - a.z);
-    for (const entry of this.queue) {
-      const { x, y, scale } = entry.a;
-      this.c.save();
-      this.c.translate(x, y);
-      this.c.scale(scale, scale);
-      this.c.globalAlpha = Math.max(.09, 1 - Math.max(0, entry.z - this.z - 8) * .018);
-      entry.paint(this.c);
-      this.c.restore();
-    }
   }
 
-  sprite(sheet, frame, w, h, x = 0, y = 0) {
-    const img = art[sheet];
-    const s = img.width / 3;
-    this.c.drawImage(img, frame % 3 * s, Math.floor(frame / 3) * s, s, s, x - w / 2, y - h, w, h);
+  // Transparent world layers read the tank and cover depth without writing
+  // rectangular holes into other sprites. Three sorts them back to front.
+  layer(sheet, frame, geometry = this.tile) {
+    const key = sheet + frame;
+    if (!this.sprites.has(key)) {
+      const map = art[sheet] ? atlas(sheet, frame) : null;
+      this.sprites.set(key, { map, meshes: [], count: 0 });
+    }
+    const pool = this.sprites.get(key);
+    if (pool.count === pool.meshes.length) {
+      const material = new T.MeshBasicMaterial({
+        map: pool.map, transparent: true, depthWrite: false, fog: false,
+        side: sheet === 'trail' ? T.DoubleSide : T.FrontSide,
+      });
+      material.forceSinglePass = true;
+      const mesh = new T.Mesh(geometry, material);
+      pool.meshes.push(mesh);
+      this.scene.add(mesh);
+    }
+    const mesh = pool.meshes[pool.count++];
+    mesh.visible = true;
+    return mesh;
+  }
+
+  sprite(sheet, frame, x, y, z, w, h, angle = 0, opacity = 1) {
+    const depth = z - this.z;
+    if (depth < .35 || depth > 80) return;
+    const mesh = this.layer(sheet, frame);
+    mesh.position.set(x, y, -z);
+    mesh.rotation.z = angle;
+    mesh.scale.set(w, h, 1);
+    mesh.material.opacity = opacity * Math.max(.09, 1 - Math.max(0, depth - 8) * .018);
+  }
+
+  trail(a, b, color, width, opacity = 1) {
+    const mesh = this.layer('trail', color);
+    const start = this.project(a.x, a.y, a.z), end = this.project(b.x, b.y, b.z);
+    const angle = Math.atan2(start.y - end.y, end.x - start.x);
+    // Span the actual depths of both endpoints so cover can hide just part of a tracer.
+    mesh.matrixAutoUpdate = false;
+    mesh.matrix.set(
+      b.x - a.x, -width * Math.sin(angle), 0, (a.x + b.x) / 2,
+      b.y - a.y, width * Math.cos(angle), 0, (a.y + b.y) / 2,
+      a.z - b.z, 0, 1, -(a.z + b.z) / 2,
+      0, 0, 0, 1);
+    mesh.matrixWorldNeedsUpdate = true;
+    mesh.material.color.set(color);
+    mesh.material.opacity = opacity;
+  }
+
+  enemyRound(s, diameter) {
+    for (const core of [false, true]) {
+      const mesh = this.layer('round', core, this.disc);
+      mesh.position.set(s.x, s.y, -s.z + (core ? .001 : 0));
+      mesh.scale.setScalar(core ? diameter * .6 : diameter);
+      mesh.material.color.set(core ? 0xfff0ae : 0xdf3412);
+    }
   }
 
   line(a, b, color, width) {
@@ -251,14 +293,4 @@ export class Camera {
     c.stroke();
   }
 
-  shadow(x, z, width, length, opacity = .5) {
-    const c = this.c, a = this.project(x, .01, z);
-    if (z - this.z < .6 || a.y > H + 60) return;
-    c.save();
-    c.translate(a.x, a.y);
-    c.scale(a.scale * width, length * a.scale * Math.min(.45, this.y / (z - this.z)));
-    c.globalAlpha = opacity;
-    c.drawImage(this.contact.image, -1.16, -.76, 2, 1.52);
-    c.restore();
-  }
 }

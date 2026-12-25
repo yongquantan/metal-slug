@@ -128,20 +128,6 @@ function markers(v, g) {
       c.stroke();
     }
   }
-  for (const s of g.shots) {
-    if (s.type !== 'enemy' || s.z < v.z + .2) continue;
-    const a = v.project(s.x, s.y, s.z);
-    const tail = v.project(s.x - s.vx * 9, s.y - s.vy * 9, s.z - s.vz * 9);
-    const r = Math.max(4, a.scale * .085);
-    v.line(a, tail, '#fa4119ab', r);
-    c.beginPath();
-    c.arc(a.x, a.y, r, 0, Math.PI * 2);
-    c.fillStyle = '#fff0ae';
-    c.fill();
-    c.strokeStyle = '#df3412';
-    c.lineWidth = r * .5;
-    c.stroke();
-  }
 }
 
 export async function renderer(canvas) {
@@ -153,7 +139,6 @@ export async function renderer(canvas) {
     v.follow(game);
     level(v, game);
     for (const h of game.hazards) v.strike(h, game.p);
-    for (const s of game.shots) if (s.type === 'enemy') v.shadow(s.x, s.z, .23, .23);
     actors(v, game);
     v.flush();
     markers(v, game);
