@@ -14,17 +14,20 @@ export function scores(suspend, canvas) {
   let best = 0, player, room, pending;
   let saved = true;
 
-  try {
-    const previous = Number(localStorage.getItem('riptide.best'));
-    if (validScore(previous)) best = previous;
-    if (endpoint) {
-      player = localStorage.getItem('riptide.player') || crypto.randomUUID();
-      localStorage.setItem('riptide.player', player);
-      room = localStorage.getItem('riptide.room');
+  function restore() {
+    try {
+      const previous = Number(localStorage.getItem('riptide.best'));
+      best = validScore(previous) ? previous : 0;
+      if (endpoint) {
+        player = localStorage.getItem('riptide.player');
+        room = player && localStorage.getItem('riptide.room');
+      }
+    } catch {
+      saved = false;
+      room = null;
     }
-  } catch {
-    saved = false;
   }
+  restore();
 
   function show() {
     get('best').textContent = best.toLocaleString();
@@ -56,6 +59,10 @@ export function scores(suspend, canvas) {
     status.textContent = 'Connecting…';
     for (const button of actions) button.disabled = true;
     try {
+      if (!player) {
+        player = localStorage.getItem('riptide.player') || crypto.randomUUID();
+        localStorage.setItem('riptide.player', player);
+      }
       const response = await fetch(endpoint, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ room: code, player, score: submitted }),
@@ -161,7 +168,11 @@ export function scores(suspend, canvas) {
     setRoom(null);
   };
   window.addEventListener('storage', event => {
-    if (event.key === 'riptide.room' || event.key === null) setRoom(event.newValue);
+    if (event.storageArea !== localStorage) return;
+    if (event.key === 'riptide.room' || event.key === 'riptide.player' || event.key === null) {
+      restore();
+      setRoom(room);
+    }
     if (event.key === 'riptide.best' && validScore(Number(event.newValue))) {
       best = Math.max(best, Number(event.newValue));
       get('best').textContent = best.toLocaleString();
