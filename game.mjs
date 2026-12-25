@@ -1,4 +1,4 @@
-export const W = 480, H = 248;
+export const W = 1152, H = 596;
 export const stages = [
   { name: 'Breaker Bay', boss: 'Barracuda', length: 136, rescue: [5.7, 36], gates: [64], tanks: [49] },
   { name: 'Ember Works', boss: 'Ironclad', length: 168, rescue: [-5.7, 81], gates: [47, 104], tanks: [35, 119] },
@@ -42,7 +42,7 @@ export class Game {
     this.items = [];
     this.cover = [];
     this.enemies = [];
-    this.crate(0, 6, 'H');
+    this.items.push({ type: 'H', x: 0, z: 6 });
     this.spawn('sentry', -3, 12);
     this.spawn('sentry', 4, 16);
     this.spawn('drone', 1, 21);
@@ -56,7 +56,9 @@ export class Game {
       if (index && i % 2 === 0) this.spawn('drone', 0, z + 9);
       if (index === 2) this.spawn('brute', -side * 5, z + 10);
     }
-    for (const z of [24, 41, end - 18]) this.items.push({ type: 'C', x: 0, z });
+    for (const z of [24, 41, ...this.gates.map(gate => gate + 6), end - 18]) {
+      this.items.push({ type: 'C', x: 0, z });
+    }
     for (const z of [32, end - 30]) this.items.push({ type: 'aid', x: -2.4, z });
     this.items.push({ type: 'H', x: 3, z: end - 18 });
     this.boss = this.spawn('boss', 0, end);
@@ -117,13 +119,19 @@ export class Game {
     if (next) {
       p.ride = next;
       p.immune = 40;
-      this.announce('TANK / K CANNON');
+      this.announce('CANNON ONLINE');
     } else if (p.ride) {
+      const side = p.x < 0 ? 1 : -1;
+      const exit = [side, -side].map(s => p.x + s * 2.15).find(x =>
+        Math.abs(x) <= 6.9 && !this.cover.some(c => Math.abs(c.x - x) < 1.3 && Math.abs(c.z - p.z) < 1.3));
+      if (exit === undefined) return this.announce('MOVE TO CLEAR GROUND');
+      p.x = exit;
       p.ride = null;
+      p.immune = Math.max(p.immune, 45);
       p.vy = .16;
       p.grounded = false;
       this.announce('DISEMBARKED');
-    } else return;
+    } else return this.announce('MOVE CLOSER TO A TANK');
     this.sound('load');
   }
 
@@ -158,7 +166,7 @@ export class Game {
     const dx = Number(keys.has('right')) - Number(keys.has('left'));
     const dz = Number(keys.has('up')) - Number(keys.has('down'));
     const speed = (p.ride ? .118 : .103) / Math.max(1, Math.hypot(dx, dz));
-    p.walk = dx !== 0 || dz !== 0;
+    const oldX = p.x, oldZ = p.z, airborne = !p.grounded;
     if (pressed.has('jump') && p.grounded) {
       p.vy = p.ride ? .155 : .224;
       this.sound('jump');
@@ -176,7 +184,7 @@ export class Game {
       p.grounded = true;
     }
     const fits = (x, z) => {
-      if (p.y > 1.55) return true;
+      if (p.y >= 1.6) return true;
       for (const crate of this.cover) {
         if (crate.hp <= 0 || Math.abs(x - crate.x) > 1.25 || Math.abs(z - crate.z) > 1.25) continue;
         if (!p.ride) return false;
@@ -188,6 +196,11 @@ export class Game {
     const z = clamp(p.z + dz * speed, 0, limit);
     if (fits(x, p.z)) p.x = x;
     if (fits(p.x, z)) p.z = z;
+    p.walk = p.x !== oldX || p.z !== oldZ;
+    if (airborne && p.grounded && p.ride) {
+      p.landed = this.tick;
+      this.sound('land');
+    }
     if (!this.rescue.freed && range(p, this.rescue) < 1.9) {
       this.rescue.freed = true;
       this.score += 2000;
@@ -284,6 +297,7 @@ export class Game {
     }
     this.score += e === this.boss ? 5000 : e.type === 'brute' ? 500 : 150;
     if (e === this.boss) {
+      this.hazards.length = 0;
       this.mode = this.index === stages.length - 1 ? 'won' : 'clear';
       this.delay = 55;
       this.sound('clear');

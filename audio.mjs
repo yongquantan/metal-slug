@@ -52,6 +52,10 @@ function note(type, from, to, length, vol, delay = 0) {
 export function sound(id) {
   if (muted || !audio) return;
   switch (id) {
+    case 'land':
+      note('sine', 106, 33, .29, .62);
+      note('noise', 950, 120, .36, .5);
+      break;
     case 'pistol':
       note('square', 420, 72, .095, .19);
       note('noise', 4200, 820, .07, .26);

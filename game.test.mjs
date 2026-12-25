@@ -11,7 +11,7 @@ function run(g, frames, actions = [], taps = []) {
   }
 }
 
-test('breaking the H crate does not equip it; walk past and double back', () => {
+test('the first H is optional: walk past it and double back', () => {
   const g = new Game();
   const p = g.p;
   run(g, 30, ['fire']);
@@ -88,6 +88,8 @@ test('strafe around a target, turn to face it automatically and retreat', () => 
 
 test('cover blocks movement and shots, supports jumping on top and breaks under fire', () => {
   const g = new Game();
+  g.cover = [];
+  g.crate(0, 6, 'H');
   g.enemies = [];
   run(g, 65, ['up']);
   assert.ok(g.p.z < 5);
@@ -104,6 +106,18 @@ test('cover blocks movement and shots, supports jumping on top and breaks under 
   assert.equal(g.p.hp, 6);
   run(g, 10, ['fire']);
   assert.ok(!g.cover.includes(crate));
+});
+
+test('reversing just after leaving cover does not wedge the pilot inside it', () => {
+  const g = new Game();
+  g.crate(0, 6);
+  Object.assign(g.p, { z: 6, x: 1.24, y: 1.6 });
+  run(g, 1, ['right']);
+  run(g, 1, ['left']);
+  run(g, 25);
+  assert.equal(g.p.y, 0);
+  run(g, 8, ['right']);
+  assert.ok(g.p.x > 2);
 });
 
 test('tank guns are independent; airborne exit prompts to land, pilot retains ammo', () => {

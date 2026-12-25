@@ -1,153 +1,205 @@
+import * as T from './vendor/three.mjs';
 import { W, H } from './game.mjs';
+import { Rook } from './rook.mjs';
 
-const colors = new Map();
-function pixel(hex, light = 1) {
-  const n = parseInt(hex.slice(1), 16);
-  const r = Math.min(255, Math.floor((n >> 16) * light));
-  const g = Math.min(255, Math.floor((n >> 8 & 255) * light));
-  const b = Math.min(255, Math.floor((n & 255) * light));
-  return (255 << 24) | (b << 16) | (g << 8) | r;
+const focal = 674;
+const art = {};
+export async function loadArt() {
+  await Promise.all(['port','refinery','fortress','sites','ground','props','fx','units','pilot','bosses'].map(async name => {
+    const img = new Image();
+    img.src = './art/' + name + '.webp';
+    await img.decode();
+    art[name] = img;
+  }));
 }
 
-function shades(hex) {
-  if (!colors.has(hex)) colors.set(hex, [1, .73, .55, 1.22, .4].map(s => pixel(hex, s)));
-  return colors.get(hex);
+function texture(name) {
+  const map = new T.Texture(art[name]);
+  map.colorSpace = T.SRGBColorSpace;
+  map.needsUpdate = true;
+  return map;
 }
 
-const focal = 255;
+function atlas(sheet, frame) {
+  const map = texture(sheet);
+  map.repeat.set(1 / 3, .5);
+  map.offset.set(frame % 3 / 3, frame < 3 ? .5 : 0);
+  return map;
+}
+
+function contactMap() {
+  const surface = document.createElement('canvas');
+  const c = surface.getContext('2d');
+  surface.width = surface.height = 128;
+  const g = c.createRadialGradient(64, 64, 2, 64, 64, 64);
+  g.addColorStop(0, '#0d0b09e0');
+  g.addColorStop(.55, '#17130fa3');
+  g.addColorStop(1, '#221b1200');
+  c.fillStyle = g;
+  c.fillRect(0, 0, 128, 128);
+  return new T.CanvasTexture(surface);
+}
+
 export class Camera {
-  constructor() {
-    this.buffer = new ImageData(W, H);
-    this.pixels = new Uint32Array(this.buffer.data.buffer);
-    this.depth = new Float32Array(W * H);
+  constructor(c) {
+    this.c = c;
+    this.queue = [];
+    this.scene = new T.Scene();
+    this.lens = new T.PerspectiveCamera(Math.atan(H / (2 * focal)) * 360 / Math.PI, W / H, .1, 120);
+    this.gl = new T.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+    this.gl.setSize(768, 398, false);
+    const canvas = this.gl.domElement;
+    canvas.className = 'world';
+    c.canvas.before(canvas);
+    this.skies = ['port', 'refinery', 'fortress'].map(name => texture(name));
+    for (const sky of this.skies) {
+      sky.repeat.set(.91, .69);
+      sky.offset.set(.045, .025);
+    }
+    this.scene.fog = new T.FogExp2(0xdfc8a5, .026);
+    const sun = this.sun = new T.DirectionalLight(0xffdfa8, 2.1);
+    sun.position.set(9, 8, -5);
+    this.skyLight = new T.HemisphereLight(0xfffff6, 0x927757, 1.71);
+    this.scene.add(sun, this.skyLight);
+    const sand = texture('ground');
+    sand.wrapS = sand.wrapT = T.RepeatWrapping;
+    sand.repeat.set(4, 12);
+    const road = new T.Mesh(new T.PlaneGeometry(32, 96), new T.MeshLambertMaterial({ map: sand }));
+    road.rotation.x = -Math.PI / 2;
+    this.scene.add(road);
+    this.road = road;
+    this.blocks = new T.InstancedMesh(new T.BoxGeometry(), new T.MeshLambertMaterial(), 256);
+    this.blocks.frustumCulled = false;
+    this.scene.add(this.blocks);
+    this.dummy = new T.Object3D();
+    this.tint = new T.Color();
+    this.point = new T.Vector3();
+    this.tanks = [new Rook(this.scene), new Rook(this.scene)];
+    this.contact = contactMap();
+    this.props = new Map();
+    this.tile = new T.PlaneGeometry();
+    this.crate = new T.BoxGeometry();
   }
 
   follow(game) {
     const p = game.p;
-    this.x = p.x * .82 + .95;
-    this.y = (p.ride ? 4.6 : 3.6) + p.y * .38;
-    this.z = p.z - (p.ride ? 8.8 : 7);
-    this.horizon = 79 + Math.round(game.shake * (Math.random() - .5));
-    this.reset();
+    this.x = p.x * .88 + (p.ride ? 1.35 : .94);
+    this.y = (p.ride ? 3.85 : 2.4) + p.y * .38;
+    this.z = p.z - (p.ride ? 8.45 : 4.55);
+    this.horizon = 203 + Math.round(game.shake * (Math.random() - .5));
+    this.lens.position.set(this.x, this.y, -this.z);
+    this.lens.setViewOffset(W, H, 0, H / 2 - this.horizon, W, H);
+    this.lens.updateMatrixWorld();
+    this.road.position.z = -Math.floor(this.z / 8) * 8 - 48;
+    const i = game.index;
+    this.scene.background = this.skies[i];
+    this.scene.background.offset.x = .045 + this.x * .004;
+    this.scene.fog.color.set([0xdfc8a5, 0xf0a664, 0x3b5065][i]);
+    this.sun.color.set([0xffdfa8, 0xff8c47, 0xa6caff][i]);
+    this.skyLight.color.set([0xfffff6, 0xffcfa2, 0x92a6c5][i]);
+    this.road.material.color.set([0xffffff, 0xe8b490, 0x627190][i]);
+    this.queue.length = this.blocks.count = 0;
+    for (const mesh of this.props.values()) mesh.count = 0;
+    this.tanks.forEach((tank, index) => {
+      const t = game.tanks[index];
+      const active = t && t.armor && (p.ride === t || t.z > p.z - 2 && t.z < p.z + 46);
+      tank.update(game, t, !!active);
+      if (active) this.contactAt(p.ride === t ? p.x : t.x, p.ride === t ? p.z : t.z, 6, 5.4);
+    });
   }
 
-  reset() {
-    this.model(0, 0, 0);
-  }
-
-  model(x, y, z, yaw = 0, size = 1) {
-    this.ox = x - this.x;
-    this.oy = y - this.y;
-    this.oz = z - this.z;
-    this.cos = Math.cos(yaw);
-    this.sin = Math.sin(yaw);
-    this.size = size;
-  }
-
-  project(x, y, z) {
-    const scale = focal / (z - this.z);
-    return { x: Math.round(W / 2 + (x - this.x) * scale),
-      y: Math.round(this.horizon + (this.y - y) * scale), scale };
-  }
-
-  // Rasterize a triangle in screen coordinates; reciprocal depth is affine here.
-  triangle(a, b, c, color) {
-    if (a[1] > b[1]) [a, b] = [b, a];
-    if (b[1] > c[1]) [b, c] = [c, b];
-    if (a[1] > b[1]) [a, b] = [b, a];
-    const y0 = Math.max(0, Math.ceil(a[1]));
-    const y1 = Math.min(H, Math.ceil(c[1]));
-    if (y0 >= y1) return;
-    const long = c[1] - a[1];
-    const dx = (c[0] - a[0]) / long, dz = (c[2] - a[2]) / long;
-    const span = b[0] - a[0] - dx * (b[1] - a[1]);
-    if (Math.abs(span) < .0001) return;
-    const gradient = (b[2] - a[2] - dz * (b[1] - a[1])) / span;
-    for (let y = y0; y < y1; y++) {
-      const u = y < b[1] ? a : b, v = y < b[1] ? b : c;
-      const xa = a[0] + dx * (y - a[1]);
-      const xb = u[0] + (v[0] - u[0]) * (y - u[1]) / (v[1] - u[1]);
-      const left = Math.max(0, Math.ceil(Math.min(xa, xb)));
-      const right = Math.min(W, Math.ceil(Math.max(xa, xb)));
-      let depth = a[2] + dz * (y - a[1]) + gradient * (left - xa);
-      for (let i = y * W + left, end = y * W + right; i < end; i++, depth += gradient) {
-        if (depth >= this.depth[i]) {
-          this.pixels[i] = color;
-          this.depth[i] = depth;
-        }
-      }
+  prop(sheet, frame, x, y, z, w, h, flip = false) {
+    const key = sheet + frame;
+    const shadow = sheet === 'shadow', crate = sheet === 'crate';
+    if (!this.props.has(key)) {
+      const map = shadow ? this.contact : atlas(crate ? 'props' : sheet, frame);
+      const material = crate ? new T.MeshLambertMaterial({ map }) :
+        new T.MeshBasicMaterial({ map, transparent: shadow, alphaTest: shadow ? 0 : .43,
+          side: T.DoubleSide, depthWrite: !shadow });
+      const mesh = new T.InstancedMesh(crate ? this.crate : this.tile, material, 128);
+      mesh.frustumCulled = false;
+      mesh.count = 0;
+      this.scene.add(mesh);
+      this.props.set(key, mesh);
     }
+    const mesh = this.props.get(key);
+    const d = this.dummy;
+    d.rotation.set(shadow ? -Math.PI / 2 : 0, flip ? Math.PI : 0, 0);
+    d.position.set(x, shadow ? .015 : y + h / 2, -z);
+    d.scale.set(w, h, crate ? w : 1);
+    d.updateMatrix();
+    mesh.setMatrixAt(mesh.count++, d.matrix);
+    d.rotation.set(0, 0, 0);
   }
 
-  face(a, b, c, d, color) {
-    this.triangle(a, b, c, color);
-    this.triangle(a, c, d, color);
+  contactAt(x, z, w, h) {
+    this.prop('shadow', 0, x - w * .08, 0, z, w, h);
   }
 
   box(x, y, z, w, h, d, color) {
-    const size = this.size, cos = this.cos, sin = this.sin;
-    const cx = this.ox + (x * cos + z * sin) * size;
-    const cy = this.oy + y * size;
-    const cz = this.oz + (z * cos - x * sin) * size;
-    const r = (w + d) * size * .5;
-    if (cz + r < .2 || Math.abs(cx) - r > (cz + r) * W / (2 * focal)) return;
-    const hw = w * size * .5, hh = h * size * .5, hd = d * size * .5;
-    const top = [], bottom = [];
-    for (let i = 0; i < 4; i++) {
-      const vx = i === 0 || i === 3 ? -hw : hw;
-      const vz = i < 2 ? -hd : hd;
-      const q = 1 / Math.max(.1, cz + vz * cos - vx * sin);
-      const sx = W / 2 + (cx + vx * cos + vz * sin) * focal * q;
-      top.push([sx, this.horizon - (cy + hh) * focal * q, q]);
-      bottom.push([sx, this.horizon - (cy - hh) * focal * q, q]);
-    }
-    const tint = shades(color);
-    const side = cx * cos - cz * sin;
-    const front = cz * cos + cx * sin;
-    if (Math.abs(front) > hd) {
-      const i = front > 0 ? 0 : 2, j = i + 1;
-      this.face(top[i], top[j], bottom[j], bottom[i], tint[front > 0 ? 0 : 1]);
-    }
-    if (Math.abs(side) > hw) {
-      const i = side > 0 ? 3 : 1, j = (i + 1) % 4;
-      this.face(top[i], top[j], bottom[j], bottom[i], tint[side > 0 ? 1 : 2]);
-    }
-    if (cy + hh < 0) this.face(top[0], top[1], top[2], top[3], tint[3]);
-    if (cy - hh > 0) this.face(bottom[0], bottom[1], bottom[2], bottom[3], tint[4]);
+    const m = this.dummy, i = this.blocks.count++;
+    m.position.set(x, y, -z);
+    m.scale.set(w, h, d);
+    m.updateMatrix();
+    this.blocks.setMatrixAt(i, m.matrix);
+    this.blocks.setColorAt(i, this.tint.set(color));
   }
 
-  ground(index, tick) {
-    this.depth.fill(0);
-    this.pixels.fill(0);
-    const sea = [
-      ['#12c8d6','#41eed8','#0e9abc'], ['#ca5656','#ffb646','#733a68'], ['#303d79','#6789ef','#19214f'],
-    ][index].map(c => pixel(c));
-    const road = [
-      ['#656678','#545a70','#87828b'], ['#6c505f','#4e4054','#a5726a'], ['#343457','#242446','#595b8d'],
-    ][index].map(c => pixel(c));
-    const sun = pixel('#ffbd37'), stripe = pixel('#efd6a3'), dark = pixel('#19223b');
-    for (let y = this.horizon + 1; y < H; y++) {
-      const q = (y - this.horizon) / (this.y * focal);
-      const z = this.z + 1 / q;
-      const row = Math.floor(z * 24), section = row & 127;
-      const ripple = Math.floor(tick * .5 + y * 8);
-      for (let x = 0; x < W; x++) {
-        const col = Math.floor(Math.abs(this.x + (x - W / 2) / (q * focal)) * 24);
-        let color = road[0];
-        if (col > 192) {
-          color = sea[((x + ripple) >> 4 ^ (y * 703) ^ (y * x >> 9)) % 3];
-        } else if (col > 172) {
-          color = col > 187 || col < 176 ? dark : (row + col) & 32 ? sun : dark;
-        } else if (section < 2 || col % 64 < 2) color = road[1];
-        else if (section === 2 || col % 64 === 2) color = road[2];
-        else if ((col > 147 && col < 152) || (col < 3 && section < 64)) color = stripe;
-        else if (col > 90 && col < 117 && ((row + col) & 7) !== 0) color = road[1];
-        else if (col < 25 && section > 80 && section + col > 105 && section + col < 116) color = sun;
-        else if (((row * 53 ^ col * 177) & 127) < 3) color = road[2];
-        const i = y * W + x;
-        this.pixels[i] = color;
-        this.depth[i] = q;
-      }
+  project(x, y, z) {
+    const a = this.point.set(x, y, -Math.max(z, this.z + .12)).project(this.lens);
+    return { x: W * (1 + a.x) / 2, y: H * (1 - a.y) / 2, scale: focal / Math.max(.12, z - this.z) };
+  }
+
+  plane(x, y, z, paint) {
+    if (z - this.z < .35 || z - this.z > 80) return;
+    const a = this.project(x, y, z);
+    this.queue.push({ z, a, paint });
+  }
+
+  flush() {
+    this.blocks.instanceMatrix.needsUpdate = true;
+    this.blocks.instanceColor.needsUpdate = true;
+    for (const mesh of this.props.values()) {
+      mesh.visible = mesh.count > 0;
+      if (mesh.visible) mesh.instanceMatrix.needsUpdate = true;
     }
+    this.gl.render(this.scene, this.lens);
+    this.queue.sort((a, b) => b.z - a.z);
+    for (const entry of this.queue) {
+      const { x, y, scale } = entry.a;
+      this.c.save();
+      this.c.translate(x, y);
+      this.c.scale(scale, scale);
+      this.c.globalAlpha = Math.max(.09, 1 - Math.max(0, entry.z - this.z - 8) * .018);
+      entry.paint(this.c);
+      this.c.restore();
+    }
+  }
+
+  sprite(sheet, frame, w, h, x = 0, y = 0) {
+    const img = art[sheet];
+    const s = img.width / 3;
+    this.c.drawImage(img, frame % 3 * s, Math.floor(frame / 3) * s, s, s, x - w / 2, y - h, w, h);
+  }
+
+  line(a, b, color, width) {
+    const c = this.c;
+    c.strokeStyle = color;
+    c.lineWidth = width;
+    c.beginPath();
+    c.moveTo(a.x, a.y);
+    c.lineTo(b.x, b.y);
+    c.stroke();
+  }
+
+  shadow(x, z, width, length, opacity = .5) {
+    const c = this.c, a = this.project(x, .01, z);
+    if (z - this.z < .6 || a.y > H + 60) return;
+    c.save();
+    c.translate(a.x, a.y);
+    c.scale(a.scale * width, length * a.scale * Math.min(.45, this.y / (z - this.z)));
+    c.globalAlpha = opacity;
+    c.drawImage(this.contact.image, -1.16, -.76, 2, 1.52);
+    c.restore();
   }
 }
