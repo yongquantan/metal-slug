@@ -75,11 +75,15 @@ canvas {
   display: block;
   width: 100%;
   outline: none;
-  image-rendering: pixelated;
+  position: relative;
   touch-action: none;
   will-change: transform;
 }
 canvas.action { cursor: pointer; }
+.screen canvas.world { position: absolute; width: calc(100% - 12px); }
+@media (pointer: coarse), (max-width: 800px), (max-height: 490px) {
+  .screen canvas.world { width: calc(100% - 6px); }
+}
 nav {
   justify-content: center;
   flex-wrap: wrap;

@@ -4,7 +4,7 @@ import { sound, enableAudio, muted, toggleSound } from './audio.mjs';
 
 const game = new Game(sound);
 const canvas = document.querySelector('canvas');
-const draw = renderer(canvas);
+const draw = await renderer(canvas);
 const cabinet = document.querySelector('main');
 const keys = new Set();
 const pressed = new Set();
@@ -78,12 +78,14 @@ function steer(e) {
 }
 
 stick.addEventListener('pointerdown', e => {
+  enableAudio();
   e.preventDefault();
   if (stickId !== undefined) return;
   stickId = e.pointerId;
   stick.setPointerCapture(stickId);
   steer(e);
 });
+window.addEventListener('touchend', enableAudio, { passive: true });
 stick.addEventListener('pointermove', steer);
 stick.addEventListener('lostpointercapture', e => {
   if (stickId === e.pointerId) resetStick();

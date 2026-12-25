@@ -1,168 +1,153 @@
 import { W, H, weapons } from './game.mjs';
-import { box, label, poly, disc, ink, cream, gold } from './pixels.mjs';
-import { scenery, level } from './scenery.mjs';
+import { level } from './scenery.mjs';
 import { actors } from './actors.mjs';
-import { Camera } from './camera.mjs';
+import { Camera, loadArt } from './camera.mjs';
 
-function panel(c, x, y, w, h) {
-  poly(c, '#07172ce8', x, y, x + w, y, x + w, y + h - 4, x + w - 4, y + h, x, y + h);
+const white = '#fffaf1', gold = '#ffcd75';
+function text(c, value, x, y, size = 18, color = white, align = 'left') {
+  c.font = 'bold ' + size + 'px Arial, sans-serif';
+  c.textAlign = align;
+  c.fillStyle = color;
+  c.shadowColor = '#000c';
+  c.shadowBlur = 5;
+  c.fillText(value, x, y);
+  c.shadowBlur = 0;
 }
 
-function hud(c, game) {
-  const p = game.p;
-  panel(c, 9, 9, 116, 34);
-  box(c, 9, 9, 2, 34, '#ff6a2b');
-  label(c, 'P1', 16, 15, gold);
+function tag(c, a, value, color = gold) {
+  c.font = 'bold 16px Arial';
+  const w = c.measureText(value).width + 18;
+  c.fillStyle = '#171a19cf';
+  c.fillRect(a.x - w / 2, a.y - 31, w, 26);
+  text(c, value, a.x, a.y - 12, 16, color, 'center');
+}
+
+function hud(c, g) {
+  const { p, boss } = g;
+  const fade = c.createLinearGradient(0, 0, 0, 102);
+  fade.addColorStop(0, '#0b1418a6');
+  fade.addColorStop(1, '#0b141800');
+  c.fillStyle = fade;
+  c.fillRect(0, 0, W, 102);
+  text(c, '0' + (g.index + 1) + '   /   ' + g.stage.name.toUpperCase(), 30, 37, 18);
   for (let i = 0; i < 6; i++) {
-    const x = 32 + i * 14;
-    const on = p.hp > i;
-    poly(c, on ? '#ff5234' : '#434658', x + 3,14, x + 15,14, x + 12,23, x,23);
-    box(c, x + 3, 14, 12, 2, on ? '#ff9761' : '#5b6076');
+    c.fillStyle = i < p.hp ? '#f4f0e5' : '#19202499';
+    c.fillRect(30 + i * 28, 50, 25, 6);
   }
-
-  const name = p.ride ? 'VULCAN' : weapons[p.weapon].name;
-  label(c, name, 16, 30, cream);
-  label(c, p.ride || p.weapon === 'pistol' ? 'INF' : '' + p.ammo, 70, 30, '#68f4e4');
-  label(c, (p.ride ? 'S' + p.ride.shells : 'G' + p.grenades), 99, 30, gold);
-  if (p.ride) {
-    for (let i = 0; i < 8; i++) box(c, 10 + i * 14, 44, 12, 4, i < p.ride.armor ? '#b8ed59' : '#41485a');
+  if (p.ride) for (let i = 0; i < 8; i++) {
+    c.fillStyle = i < p.ride.armor ? gold : '#19202499';
+    c.fillRect(30 + i * 21, 60, 18, 5);
   }
-  if (game.notice) {
-    const width = game.notice.text.length * 6 + 12;
-    panel(c, 9, 51, width, 17);
-    label(c, game.notice.text, 15, 56, gold);
+  const gun = p.ride ? 'VULCAN' : weapons[p.weapon].name.toUpperCase();
+  text(c, gun + '   ' + (p.ride || !p.ammo ? '∞' : p.ammo), W - 29, 39, 24, white, 'right');
+  text(c, p.ride ? p.ride.shells + '  SHELLS' : p.grenades + '  GRENADES', W - 30, 63, 15, gold, 'right');
+  text(c, String(g.score).padStart(6, '0'), 30, 82, 16);
+  if (g.lock) text(c, 'HOLD POSITION   /   ' + Math.ceil(g.lock / 60), W / 2, 41, 20, gold, 'center');
+  if (boss.age && boss.hp > 0) {
+    text(c, (g.stage.boss + (boss.turret ? '   /   ARTILLERY' : '   /   TURRET DOWN')).toUpperCase(), W / 2, 38, 19, white, 'center');
+    c.fillStyle = '#231c1b88';
+    c.fillRect(W / 2 - 140, 50, 280, 6);
+    c.fillStyle = '#f07d42';
+    c.fillRect(W / 2 - 140, 50, 280 * boss.hp / boss.max, 6);
   }
-  const width = game.stage.name.length * 6 + 35;
-  const x = W / 2 - Math.floor(width / 2);
-  panel(c, x, 9, width, 19);
-  box(c, x, 9, 21, 19, '#ff622b');
-  label(c, '0' + (game.index + 1), x + 5, 15);
-  label(c, game.stage.name, x + 28, 15);
-  box(c, x, 30, width - 4, 2, '#192641');
-  box(c, x, 30, Math.floor((width - 4) * p.z / game.stage.length), 2, gold);
-
-  panel(c, W - 96, 9, 87, 34);
-  label(c, 'SCORE', W - 88, 14, gold);
-  label(c, String(game.score).padStart(6, '0'), W - 88, 24, cream, 2);
-  if (game.rescue.freed) {
-    panel(c, W - 96, 46, 87, 14);
-    label(c, game.boss.turret ? 'GUNNER READY' : 'TURRET DOWN', W - 88, 50, '#6bfcd4');
-  }
-  if (game.lock) {
-    panel(c, 190, 36, 100, 16);
-    label(c, 'SURVIVE : ' + Math.ceil(game.lock / 60), 240, 40, gold, 1, true);
-    for (const x of [5, W - 10]) {
-      for (let y = 60; y < H; y += 12) box(c, x, y, 4, 6, '#ff6633bb');
-    }
-  }
-  if (game.boss.age && game.boss.hp > 0) {
-    panel(c, 176, 34, 128, 19);
-    label(c, game.stage.boss, 180, 38, cream);
-    label(c, game.boss.turret ? 'TURRET ON' : 'DISABLED', 245, 38, gold);
-    box(c, 176, 47, 128, 6, ink);
-    box(c, 177, 48, 126 * game.boss.hp / game.boss.max, 4, '#f43343');
+  if (g.notice) tag(c, { x: W / 2, y: H - 20 }, g.notice.text);
+  if (p.immune > 45) {
+    c.strokeStyle = '#b62e1f66';
+    c.lineWidth = 14;
+    c.strokeRect(0, 0, W, H);
   }
 }
 
-function banner(c, x, y, text, color) {
-  const w = text.length * 6 + 8;
-  box(c, x - w / 2, y, w, 13, ink);
-  label(c, text, x, y + 3, color, 1, true);
-  poly(c, ink, x - 4, y + 13, x + 5, y + 13, x, y + 18);
-}
-
-function overlay(c, game) {
+function overlays(c, g) {
   const [title, action] = {
     paused: ['Paused', 'Resume'],
-    lost: ['Signal lost', 'Retry stage'],
-    clear: ['Stage clear', 'Next stage'],
-    won: ['Mission complete', 'Play again'],
-  }[game.mode];
-  box(c, 0, 0, W, H, '#080f24a6');
-  panel(c, 121, 76, 238, 96);
-  box(c, 121, 76, 238, 2, '#ff622b');
-  label(c, '0' + (game.index + 1) + ' / ' + game.stage.name, 240, 89, gold, 1, true);
-  label(c, title, 240, 108, cream, 2, true);
-  box(c, 167, 138, 146, 21, '#ff692c');
-  label(c, 'Tap / Enter : ' + action, 240, 145, ink, 1, true);
+    lost: ['Signal lost', 'Retry mission'],
+    clear: ['Mission complete', 'Next mission'],
+    won: ['Campaign complete', 'Play again'],
+  }[g.mode];
+  c.fillStyle = '#0c1319a8';
+  c.fillRect(0, 0, W, H);
+  text(c, g.stage.name.toUpperCase(), W / 2, 225, 18, gold, 'center');
+  text(c, title, W / 2, 293, 54, white, 'center');
+  text(c, action + '   /   Tap or Enter', W / 2, 358, 21, gold, 'center');
 }
 
-
-function markers(c, v, game) {
-  const { p, tick } = game;
-  for (const t of game.tanks) {
-    if (!t.armor || t === p.ride || t.z - p.z > 21 || t.z < p.z - 3) continue;
-    const a = v.project(t.x, 2.4, t.z);
-    banner(c, a.x, a.y - 18, t === game.nearby ? 'E BOARD' : 'TANK', '#b4ff60');
+function markers(v, g) {
+  const { c } = v, { p, rescue } = g;
+  for (const item of g.items) {
+    if (item.z < p.z - .5 || item.z > p.z + 18 || p.ride && item.type !== 'aid') continue;
+    const aid = item.type === 'aid';
+    const name = aid ? '+' : item.type;
+    const close = item.z - p.z < 7 && Math.abs(item.x - p.x) < 3;
+    const value = !aid && close ? (p.weapon === item.type ? 'REFILL  ' : p.ammo ? 'SWAP TO  ' : '') +
+      (item.type === 'H' ? 'HEAVY MG' : 'ENEMY CHASER') : name;
+    tag(c, v.project(item.x, .8, item.z), value, aid ? '#a1fabc' : gold);
   }
-  const r = game.rescue;
-  if (!r.freed && r.z > p.z - 3 && r.z < p.z + 24) {
-    const a = v.project(r.x, 2.2, r.z);
-    banner(c, Math.max(50, Math.min(W - 50, a.x)), a.y - 23, 'SAVE GUNNER', gold);
+  for (const t of g.tanks) {
+    if (!t.armor || t === p.ride || t.z < p.z - 2 || t.z > p.z + 17) continue;
+    tag(c, v.project(t.x, 2.69, t.z), g.nearby === t ? 'BOARD TANK' : 'TANK');
   }
-  for (const crate of game.cover) {
-    if (!crate.drop || crate.z < p.z - 2 || crate.z > p.z + 20) continue;
-    const a = v.project(crate.x, .82, crate.z - .9);
-    label(c, 'H', a.x, a.y - 7, gold, 2, true);
-    if (game.mode === 'ready') banner(c, a.x, a.y - 46, 'FIRE TO BREAK', gold);
+  if (!rescue.freed && rescue.z > p.z - 1 && rescue.z < p.z + 21) {
+    const a = v.project(rescue.x, 2, rescue.z);
+    a.x = Math.max(85, Math.min(W - 85, a.x));
+    tag(c, a, 'SAVE GUNNER');
   }
-  for (const item of game.items) {
-    if (item.z < p.z - 2 || item.z > p.z + 24) continue;
-    const a = v.project(item.x, .84 + Math.sin(tick * .08) * .12, item.z - .5);
-    const size = Math.max(1, Math.floor(a.scale / 10));
-    label(c, item.type === 'aid' ? '+' : item.type, a.x, a.y - 3 * size, cream, size, true);
-  }
-  for (const h of game.hazards) {
-    for (let i = 0; i < 40; i++) {
-      const z = h.z + Math.cos(i * Math.PI / 20) * 2.25;
-      if (z <= v.z + 1) continue;
-      const a = v.project(h.x + Math.sin(i * Math.PI / 20) * 2.25, .08, z);
-      box(c, a.x - 2, a.y, 5, 3, h.life % 18 < 9 ? '#ff1245' : gold);
-    }
-  }
-  const target = game.target;
-  if (target?.hp > 0 && target.z >= p.z - 2 && target.type !== 'crate') {
+  const target = g.target;
+  if (target?.hp > 0 && target.z >= p.z - 1) {
     const a = v.project(target.x, target.y, target.z);
-    const r = Math.round(target.r * a.scale + 3);
-    for (const s of [-1, 1]) for (const t of [-1, 1]) {
-      const x = a.x + s * r, y = a.y + t * r;
-      box(c, x, y, -s * 4, t, cream);
-      box(c, x, y, s, -t * 4, cream);
+    const r = Math.min(80, target.r * a.scale + 6);
+    c.lineWidth = 2;
+    c.strokeStyle = '#fff5cfdf';
+    for (const s of [-1,1]) for (const t of [-1,1]) {
+      c.beginPath();
+      c.moveTo(a.x + s * (r - 8), a.y + t * r);
+      c.lineTo(a.x + s * r, a.y + t * r);
+      c.lineTo(a.x + s * r, a.y + t * (r - 8));
+      c.stroke();
     }
   }
-  for (const s of game.shots) {
-    if (s.type !== 'enemy' || s.z <= v.z + .1 || s.z > p.z + 30) continue;
+  for (const s of g.shots) {
+    if (s.type !== 'enemy' || s.z < v.z + .2) continue;
     const a = v.project(s.x, s.y, s.z);
-    const radius = Math.min(8, Math.ceil(a.scale * .11) + 2);
-    disc(c, a.x, a.y, radius, ink);
-    disc(c, a.x, a.y, radius - 1, '#ff0781');
-    disc(c, a.x, a.y, Math.ceil(radius / 3), cream);
+    const tail = v.project(s.x - s.vx * 9, s.y - s.vy * 9, s.z - s.vz * 9);
+    const r = Math.max(4, a.scale * .085);
+    v.line(a, tail, '#fa4119ab', r);
+    c.beginPath();
+    c.arc(a.x, a.y, r, 0, Math.PI * 2);
+    c.fillStyle = '#fff0ae';
+    c.fill();
+    c.strokeStyle = '#df3412';
+    c.lineWidth = r * .5;
+    c.stroke();
   }
 }
 
-export function renderer(canvas) {
-  const c = canvas.getContext('2d', { alpha: false });
-  c.imageSmoothingEnabled = false;
-  const v = new Camera();
-  const layer = document.createElement('canvas');
-  layer.width = W;
-  layer.height = H;
-  const pixels = layer.getContext('2d');
-  let index, sky;
+export async function renderer(canvas) {
+  await loadArt();
+  const c = canvas.getContext('2d');
+  const v = new Camera(c);
   return game => {
-    if (index !== game.index) {
-      index = game.index;
-      sky = scenery(index);
-    }
+    c.clearRect(0, 0, W, H);
     v.follow(game);
-    sky(c, v);
-    v.ground(index, game.tick);
     level(v, game);
+    for (const h of game.hazards) {
+      c.beginPath();
+      for (let i = 0; i <= 64; i++) {
+        const x = h.x + Math.sin(i * Math.PI / 32) * 2.25;
+        const z = h.z + Math.cos(i * Math.PI / 32) * 2.25;
+        const a = v.project(x, .02, z);
+        if (Math.abs(x) > 7.5 || z < v.z + .5) c.moveTo(a.x, a.y);
+        else c.lineTo(a.x, a.y);
+      }
+      c.strokeStyle = h.life % 16 < 8 ? '#fa4119' : gold;
+      c.lineWidth = 5;
+      c.stroke();
+    }
+    for (const s of game.shots) if (s.type === 'enemy') v.shadow(s.x, s.z, .23, .23);
     actors(v, game);
-    pixels.putImageData(v.buffer, 0, 0);
-    c.drawImage(layer, 0, 0);
-    markers(c, v, game);
+    v.flush();
+    markers(v, game);
     hud(c, game);
-    if (!game.delay && !['playing', 'ready'].includes(game.mode)) overlay(c, game);
+    if (!game.delay && !['playing', 'ready'].includes(game.mode)) overlays(c, game);
   };
 }
