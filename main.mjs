@@ -1,6 +1,7 @@
 import { Game } from './game.mjs';
 import { renderer } from './render.mjs';
 import { sound, enableAudio, muted, toggleSound } from './audio.mjs';
+import { scores } from './board.mjs';
 
 const game = new Game(sound);
 const canvas = document.querySelector('canvas');
@@ -23,6 +24,7 @@ const stick = document.querySelector('#stick');
 const special = document.querySelector('[data-key="special"] span');
 const ride = document.querySelector('[data-key="ride"] span');
 let stickId;
+const board = scores(suspend, canvas);
 
 function syncButtons() {
   for (const b of controls) b.classList.toggle('pressed', keys.has(b.dataset.key));
@@ -146,6 +148,7 @@ for (const b of controls) {
 }
 
 window.addEventListener('keydown', e => {
+  if (board.open) return;
   if (e.altKey || e.ctrlKey || e.metaKey) return;
   const code = e.code;
   if ((code === 'Enter' || code === 'Space') && e.target.closest?.('.tools button')) return;
@@ -180,6 +183,7 @@ function frame(now) {
   }
   if (mode !== game.mode) {
     mode = game.mode;
+    if (['lost', 'clear', 'won'].includes(mode)) board.record(game.score);
     buttonState(pause, mode === 'paused', mode === 'paused' ? 'Resume' : 'Pause', 'P');
     pause.disabled = !['playing','ready','paused'].includes(mode);
     canvas.classList.toggle('action', !['playing','ready'].includes(mode));

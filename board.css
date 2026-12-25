@@ -1,0 +1,89 @@
+#scores.record {
+  color: #ffca68;
+  border-color: #ffbc58;
+  box-shadow: 0 0 14px #ffb44347;
+}
+#board {
+  width: min(420px, 94vw);
+  max-height: 92dvh;
+  padding: clamp(16px, 4vw, 26px);
+  background: linear-gradient(150deg, #1e2c3b, #0e1621 65%);
+  color: #eef4fa;
+  border: 1px solid #42556a;
+  border-radius: 14px;
+  box-shadow: 0 20px 60px #0009;
+  font: 15px/1.4 Arial, sans-serif;
+  overscroll-behavior: contain;
+}
+#board::backdrop { background: #050a13bd; }
+#board [hidden], #board-status:empty { display: none; }
+#board h2, #board h3 { margin: 0; }
+#board h2 { font-size: 26px; letter-spacing: -.03em; }
+#board h3 { font-size: 18px; }
+#board p { color: #bac9d8; margin: 8px 0 14px; font-size: 14px; }
+#board section { border-top: 1px solid #38485a; padding-top: 16px; }
+#board .board-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+#board button, #board input {
+  min-height: 40px;
+  padding: 8px 14px;
+  font-size: 14px;
+  border-radius: 6px;
+}
+#board button { font-weight: bold; touch-action: manipulation; }
+#board button:disabled { opacity: .65; }
+#board #board-close { min-width: 40px; padding: 0; font: 24px/1 Arial; }
+#board input {
+  width: 100%;
+  min-width: 0;
+  background: #090e16;
+  border: 1px solid #46576c;
+  font-size: 16px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+#board .board-best {
+  margin-top: 18px;
+  font-weight: bold;
+  color: #ffae80;
+}
+#board .board-best strong { font-size: 26px; }
+#board #create-board, #board #copy-link {
+  background: #ff804c;
+  border-color: #ffa474;
+  color: #111923;
+}
+#board #create-board { width: 100%; }
+#board #join-board, #board #manual-link { margin-top: 10px; }
+#board #standings { padding: 0; list-style: none; counter-reset: rank; }
+#board li {
+  display: flex;
+  align-items: center;
+  padding: 11px;
+  border-bottom: 1px solid #29394a;
+  font-weight: bold;
+}
+#board li::before {
+  counter-increment: rank;
+  content: counter(rank, decimal-leading-zero);
+  margin-right: 16px;
+  color: #98aabb;
+  font-size: 13px;
+  width: 26px;
+  line-height: 26px;
+  text-align: center;
+  border-radius: 50%;
+  background: #283646;
+}
+#board li:first-child::before {
+  color: #392411;
+  background: linear-gradient(135deg, #ffebaa, #e7a041);
+  box-shadow: inset 0 0 0 2px #fff5, 0 2px 3px #0005;
+}
+#board li.you { color: #7eebc4; background: #63ffd510; }
+#board strong { margin-left: auto; font-variant-numeric: tabular-nums; }
+#board #board-status { margin: 12px 0 0; color: #ffbd92; }
