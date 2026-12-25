@@ -4,6 +4,7 @@ const palette = {
   x: '#0a1021', n: '#1d2942', b: '#3e5774', s: '#8594a0', w: '#fff5d7',
   t: '#13516a', a: '#0084a1', c: '#26d9df', i: '#abffff',
   r: '#a42e34', o: '#ff5924', y: '#ffb630', l: '#ffee72',
+  m: '#ff0474', p: '#ff83e1',
 };
 
 export const helmet = [
@@ -266,24 +267,35 @@ export function rocket(c) {
   box(c, 6, 0, 2, 1, gold);
 }
 
+const plasma = [
+  '...xxxxx...',
+  '..xxmmmxx..',
+  '.xxmmmmmxx.',
+  'xxmmpppmmxx',
+  'xmmpwwwpmmx',
+  'xmmpwwwpmmx',
+  'xmmpwwwpmmx',
+  'xxmmpppmmxx',
+  '.xxmmmmmxx.',
+  '..xxmmmxx..',
+  '...xxxxx...',
+];
+
+export function incoming(c, x, y) {
+  stamp(c, Math.round(x) - 5, Math.round(y) - 5, plasma);
+}
+
 export function shot(c, s) {
-  if (s.type === 'enemy') {
-    disc(c, 0, 0, 5, '#e1254190');
-    disc(c, 0, 0, 4, '#9f112e');
-    disc(c, 0, 0, 3, '#ff401c');
-    disc(c, 0, 0, 2, '#fff385');
+  c.rotate(s.angle);
+  if (s.type === 'rocket') {
+    box(c, -14, -2, 8, 5, '#ff6e17');
+    box(c, -11, -1, 5, 3, '#fff382');
+    rocket(c);
   } else {
-    c.rotate(s.angle);
-    if (s.type === 'rocket') {
-      box(c, -14, -2, 8, 5, '#ff6e17');
-      box(c, -11, -1, 5, 3, '#fff382');
-      rocket(c);
-    } else {
-      const r = s.type === 'shell' ? 3 : 1;
-      box(c, -11, -r, 13, 2 * r + 1, '#ff731d');
-      box(c, -7, -r, 10, 2 * r + 1, gold);
-      box(c, -6, 1 - r, 9, 2 * r - 1, '#fffac0');
-    }
+    const r = s.type === 'shell' ? 3 : 1;
+    box(c, -11, -r, 13, 2 * r + 1, '#ff731d');
+    box(c, -7, -r, 10, 2 * r + 1, gold);
+    box(c, -6, 1 - r, 9, 2 * r - 1, '#fffac0');
   }
 }
 

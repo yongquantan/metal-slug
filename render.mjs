@@ -1,7 +1,7 @@
 import { W, H, floor } from './game.mjs';
 import { box, label, line, poly, ink, cream, gold } from './pixels.mjs';
 import { scenery, platform } from './scenery.mjs';
-import { hero, tank, enemy, shot, effect, rocket } from './actors.mjs';
+import { hero, tank, enemy, shot, incoming, effect, rocket } from './actors.mjs';
 
 function panel(c, x, y, w, h) {
   poly(c, '#07172ce8', x, y, x + w, y, x + w, y + h - 4, x + w - 4, y + h, x, y + h);
@@ -88,6 +88,11 @@ function overlay(c, game) {
 export function renderer(canvas) {
   const c = canvas.getContext('2d', { alpha: false });
   c.imageSmoothingEnabled = false;
+  const flash = document.createElement('canvas');
+  flash.width = 96;
+  flash.height = 84;
+  const tint = flash.getContext('2d');
+  tint.translate(32, 80);
   let scene, index;
   return game => {
     if (index !== game.index) {
@@ -143,22 +148,35 @@ export function renderer(canvas) {
       enemy(c, e, tick, index);
       c.restore();
     }
-    if (p.hp && (!p.immune || tick % 6 < 4)) {
+    for (const f of game.effects) effect(c, f);
+    if (p.hp) {
       c.save();
       c.translate(Math.round(p.x), Math.round(p.y));
       c.scale(p.dir, 1);
-      if (p.ride) tank(c, p, tick);
-      else hero(c, p, tick);
+      const player = p.ride ? tank : hero;
+      if (p.immune && tick % 8 < 4) {
+        tint.clearRect(-32, -80, flash.width, flash.height);
+        tint.save();
+        player(tint, p, tick);
+        tint.restore();
+        tint.globalCompositeOperation = 'source-atop';
+        box(tint, -32, -80, flash.width, flash.height, '#c6ffff88');
+        tint.globalCompositeOperation = 'source-over';
+        c.drawImage(flash, -32, -80);
+      } else player(c, p, tick);
       c.restore();
     }
     if (game.mode === 'ready') banner(c, p.x, p.y - 56 + Math.round(Math.sin(tick * .1) * 2), 'P1', gold);
     for (const s of game.shots) {
+      if (s.type === 'enemy') continue;
       c.save();
       c.translate(Math.round(s.x), Math.round(s.y));
       shot(c, s);
       c.restore();
     }
-    for (const f of game.effects) effect(c, f);
+    for (const s of game.shots) {
+      if (s.type === 'enemy') incoming(c, s.x, s.y);
+    }
     c.restore();
     hud(c, game);
     if (!game.delay && !['playing', 'ready'].includes(game.mode)) overlay(c, game);
