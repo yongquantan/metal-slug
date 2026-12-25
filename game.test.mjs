@@ -120,6 +120,55 @@ test('reversing just after leaving cover does not wedge the pilot inside it', ()
   assert.ok(g.p.x > 2);
 });
 
+test('a parked tank stops a walking or jumping pilot in reach and allows passing either side', () => {
+  for (const side of ['left', 'right']) {
+    const g = new Game();
+    g.enemies = [];
+    const tank = g.tanks[0];
+    run(g, 500, ['up']);
+    assert.equal(g.nearby, tank);
+    assert.ok(tank.z - g.p.z >= 2.32);
+    assert.equal(g.p.walk, false);
+    const stopped = g.p.z;
+    run(g, 45, ['up'], ['jump']);
+    assert.equal(g.p.z, stopped);
+    run(g, 23, [side]);
+    run(g, 50, ['up']);
+    assert.ok(g.p.z > tank.z + 2.32);
+    run(g, 23, [side === 'left' ? 'right' : 'left']);
+    run(g, 10, ['down']);
+    assert.equal(g.nearby, tank);
+    run(g, 1, [], ['ride']);
+    assert.equal(g.p.ride, tank);
+    run(g, 1, [], ['ride']);
+    assert.equal(g.p.ride, null);
+    assert.ok(g.clearOfTanks(g.p.x, g.p.z));
+    assert.equal(g.nearby, tank);
+  }
+});
+
+test('a dismount avoids a second parked tank and wrecks do not block movement', () => {
+  const g = new Game();
+  g.enemies = [];
+  g.p.ride = g.tanks[0];
+  g.tanks.push({ x: -3.6, z: 0, armor: 8 });
+  g.board();
+  assert.equal(g.p.x, 2.45);
+  g.tanks[0].armor = 0;
+  run(g, 24, ['left']);
+  assert.ok(Math.abs(g.p.x) < .1);
+});
+
+test('losing armor beside a second tank does not trap the pilot', () => {
+  const g = new Game();
+  g.start();
+  g.p.ride = g.tanks[0];
+  g.tanks.push({ x: 0, z: 0, armor: 8 });
+  g.hurt(8);
+  run(g, 30, ['up']);
+  assert.ok(g.p.z > 3);
+});
+
 test('tank guns are independent; airborne exit prompts to land, pilot retains ammo', () => {
   const g = new Game(), p = g.p;
   run(g, 455, ['up', 'fire']);

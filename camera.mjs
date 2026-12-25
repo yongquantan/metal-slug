@@ -138,7 +138,7 @@ export class Camera {
     for (const mesh of this.props.values()) mesh.count = 0;
     this.tanks.forEach((tank, index) => {
       const t = game.tanks[index];
-      const active = t && t.armor && (p.ride === t || t.z > p.z - 2 && t.z < p.z + 46);
+      const active = t && t.armor && (p.ride === t || t.z > p.z - 2.5 && t.z < p.z + 46);
       tank.update(game, t, !!active);
       if (active && p.ride === t) this.muzzle = tank.muzzle.position.clone().applyMatrix4(tank.gun.matrixWorld);
       if (active) this.contactAt(p.ride === t ? p.x : t.x, p.ride === t ? p.z : t.z, 6, 5.4);
@@ -227,8 +227,8 @@ export class Camera {
 
   // Transparent world layers read the tank and cover depth without writing
   // rectangular holes into other sprites. Three sorts them back to front.
-  layer(sheet, frame, geometry = this.tile) {
-    const key = sheet + frame;
+  layer(sheet, frame, geometry = this.tile, hidden = false) {
+    const key = sheet + frame + (hidden ? '-hidden' : '');
     if (!this.sprites.has(key)) {
       const map = art[sheet] ? atlas(sheet, frame) : null;
       this.sprites.set(key, { map, meshes: [], count: 0 });
@@ -237,6 +237,7 @@ export class Camera {
     if (pool.count === pool.meshes.length) {
       const material = new T.MeshBasicMaterial({
         map: pool.map, transparent: true, depthWrite: false, fog: false,
+        depthFunc: hidden ? T.GreaterDepth : T.LessEqualDepth,
         side: sheet === 'trail' ? T.DoubleSide : T.FrontSide,
       });
       material.forceSinglePass = true;
@@ -257,6 +258,18 @@ export class Camera {
     mesh.rotation.z = angle;
     mesh.scale.set(w, h, 1);
     mesh.material.opacity = opacity * Math.max(.09, 1 - Math.max(0, depth - 8) * .018);
+    return mesh;
+  }
+
+  pilot(sheet, frame, ...pose) {
+    const body = this.sprite(sheet, frame, ...pose);
+    // Only the controlled pilot gets a locator through intervening cover.
+    const outline = this.layer(sheet, frame, this.tile, true);
+    outline.position.copy(body.position);
+    outline.rotation.copy(body.rotation);
+    outline.scale.copy(body.scale);
+    outline.material.color.setRGB(5, 3, 1);
+    outline.material.opacity = .72;
   }
 
   trail(a, b, color, width, opacity = 1) {

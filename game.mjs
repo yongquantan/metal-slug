@@ -16,6 +16,8 @@ export const railX = 7.65;
 const footLimit = railX - .75;
 // Leave room for the rotated tracks when parked and the full turret sweep.
 const tankLimit = railX - 2.6;
+// Clear the parked tracks, with room for one full step inside boarding range.
+const parkedClearance = 2.32;
 export function muzzleOffset(yaw) {
   const angle = Math.abs(yaw);
   return (yaw < 0 ? -1 : 1) * (angle < .32 || angle >= 2.02 ? .41 : angle < 1.15 ? .65 : .86);
@@ -106,6 +108,15 @@ export class Game {
     return this.tanks.find(t => t !== this.p.ride && t.armor && range(t, this.p) < 2.5);
   }
 
+  clearOfTanks(x, z, from) {
+    return !this.tanks.some(t => {
+      if (t === this.p.ride || !t.armor) return false;
+      const distance = range(t, { x, z });
+      // If armor fails beside a second tank, the ejected pilot can still move out.
+      return distance < parkedClearance && (!from || distance <= range(t, from));
+    });
+  }
+
   announce(text, life = 95) {
     this.notice = { text, life };
   }
@@ -131,7 +142,8 @@ export class Game {
     } else if (p.ride) {
       const side = p.x < 0 ? 1 : -1;
       const exit = [side, -side].map(s => p.x + s * 2.45).find(x =>
-        Math.abs(x) <= footLimit && !this.cover.some(c => Math.abs(c.x - x) < 1.3 && Math.abs(c.z - p.z) < 1.3));
+        Math.abs(x) <= footLimit && this.clearOfTanks(x, p.z) &&
+        !this.cover.some(c => Math.abs(c.x - x) < 1.3 && Math.abs(c.z - p.z) < 1.3));
       if (exit === undefined) return this.announce('MOVE TO CLEAR GROUND');
       p.x = exit;
       p.ride = null;
@@ -193,6 +205,7 @@ export class Game {
       p.grounded = true;
     }
     const fits = (x, z) => {
+      if (!p.ride && !this.clearOfTanks(x, z, p)) return false;
       if (p.y >= 1.6) return true;
       for (const crate of this.cover) {
         if (crate.hp <= 0 || Math.abs(x - crate.x) > 1.25 || Math.abs(z - crate.z) > 1.25) continue;

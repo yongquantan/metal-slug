@@ -106,8 +106,9 @@ function markers(v, g) {
     tag(c, v.project(item.x, .8, item.z), value, aid ? '#a1fabc' : gold);
   }
   for (const t of g.tanks) {
-    if (!t.armor || t === p.ride || t.z < p.z - 2 || t.z > p.z + 17) continue;
-    tag(c, v.project(t.x, 2.69, t.z), g.nearby === t ? 'BOARD TANK' : 'TANK');
+    if (!t.armor || t === p.ride || t.z <= p.z - 2.5 || t.z > p.z + 17) continue;
+    const label = p.ride ? 'SWAP TANK' : 'BOARD OR STRAFE PAST';
+    tag(c, v.project(t.x, 2.69, t.z), g.nearby === t ? label : 'TANK');
   }
   if (!rescue.freed && rescue.z > p.z - 1 && rescue.z < p.z + 21) {
     const a = v.project(rescue.x, 2, rescue.z);
