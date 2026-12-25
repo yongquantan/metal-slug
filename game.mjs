@@ -158,7 +158,7 @@ export class Game {
     p.up = keys.has('up');
     const reach = p.ride ? 35 : p.heavy ? 21 : 13;
     const muzzle = { x: p.x + (p.up ? 3 : reach) * p.dir,
-      y: p.y - (p.up ? (p.ride ? 24 : 15) + reach : p.ride ? 24 : 16) };
+      y: p.y - (p.up ? 28 : p.ride ? 24 : 16) };
     if (keys.has('fire') && !p.fire) {
       let angle = p.up ? -Math.PI / 2 : p.dir === 1 ? 0 : Math.PI;
       if (!p.up) {

@@ -60,6 +60,15 @@ test('Enemy Chaser steers toward and destroys a moving airborne target', () => {
   assert.equal(game.p.missiles, 9);
 });
 
+test('an upward shell reaches a drone just above the turret', () => {
+  const g = new Game();
+  g.p.ride = g.tanks[0];
+  const drone = g.spawn('drone', g.p.x);
+  drone.y = drone.altitude = floor - 49;
+  for (let i = 0; i < 3; i++) g.step(actions('up', 'fire'), actions());
+  assert.ok(drone.hp <= 0);
+});
+
 test('tank can be parked, remounted and destroyed without consuming pilot HP', () => {
   const game = new Game();
   const tank = game.tanks[0];
