@@ -67,14 +67,23 @@ function tank(v, p, foe = false) {
   for (let i = -2; i <= 2; i++) b(i * .21, .78, -1.48, .15, .34, .08, navy);
 }
 
-function drone(v, e, tick, boss) {
+function drone(v, e, tick, boss, final) {
   const b = v.box.bind(v);
-  const color = e.flash ? cream : boss ? '#9258c3' : hot;
+  const color = e.flash ? cream : final ? '#9258c3' : boss ? '#db4932' : hot;
   for (const d of [-1,1]) {
     b(d * .67, 0, 0, .47, .42, .53, ink);
     b(d * .76, .12, 0, .38, .39, .64, color);
-    b(d * .76, .33, 0, .08, .31, .08, ink);
-    b(d * .76, .48, 0, .42 + .69 * Math.abs(Math.cos(tick * .47)), .055, .18, ink);
+    if (final) {
+      for (let i = 0; i < 4; i++) {
+        b(d * (.83 + i * .19), .2 + .07 * i, -.15 - .16 * i, .27, .16, .93, color);
+        b(d * (.83 + i * .19), .2 + .07 * i, .31 - .16 * i, .23, .09, .1, '#fb4fba');
+      }
+      b(d * 1.39, .64, -.76, .15, .58, .46, ink);
+      b(d * 1.39, .91, -.76, .17, .11, .48, teal);
+    } else {
+      b(d * .76, .33, 0, .08, .31, .08, ink);
+      b(d * .76, .48, 0, .42 + .69 * Math.abs(Math.cos(tick * .47)), .055, .18, ink);
+    }
     b(d * .76, -.24, 0, .26, .16, .32, teal);
     if (boss) {
       b(d * .65, -.28, .31, .31, .3, .7, navy);
@@ -98,6 +107,7 @@ export function actors(v, game) {
   }
   for (const t of game.tanks) {
     if (t === p.ride || !t.armor || t.z < p.z - 3 || t.z > p.z + 48) continue;
+    if (t.z < p.z + .8 && Math.abs(t.x - p.x) < 2) continue;
     shadow(t.x, t.z, 3);
     tank(v, t);
   }
@@ -107,7 +117,7 @@ export function actors(v, game) {
     shadow(e.x, e.z, e.r * 2);
     if (e.altitude > 2) {
       v.model(e.x, e.y, e.z, e.yaw, boss ? 3.2 : 1.2);
-      drone(v, e, tick, boss);
+      drone(v, e, tick, boss, boss && game.index === 2);
     } else {
       v.model(e.x, 0, e.z, e.yaw, boss ? 1.95 : 1);
       if (e.type === 'sentry') soldier(v, e, tick, true);
@@ -121,6 +131,23 @@ export function actors(v, game) {
     }
   }
   const r = game.rescue;
+  const boss = game.boss;
+  if (r.freed && boss.age && boss.age < 110 && boss.hp > 0) {
+    const side = Math.sign(r.x);
+    const x = side * (6 + Math.max(0, boss.age - 70) * .24);
+    const z = boss.z - 9;
+    v.model(x, 2.3, z, Math.atan2(boss.x - x, boss.z - z));
+    soldier(v, { weapon: 'H', fire: boss.age > 20 && boss.age <= 45 ? 4 : 0 }, tick);
+    b(0, 0, 0, 1.7, .21, 1.45, gold);
+    b(0, -.21, 0, 1.27, .2, 1.24, teal);
+    v.reset();
+    if (boss.age >= 21 && boss.age <= 45) {
+      for (let i = 0; i < 6; i++) {
+        const t = Math.max(0, (boss.age - 21 - i) / 24);
+        b(x + t * (boss.x - x), 3.5 + t * (boss.y - 1.85), z + t * 9, .25, .25, .53, i ? gold : cream);
+      }
+    }
+  }
   if (!r.freed && Math.abs(r.z - p.z) < 32) {
     v.model(r.x, 0, r.z, Math.PI);
     soldier(v, { weapon: 'pistol' }, tick);

@@ -1,162 +1,243 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Game, floor, stages } from './game.mjs';
+import { Game, stages, weapons } from './game.mjs';
 
-const actions = (...names) => new Set(names);
+function run(g, frames, actions = [], taps = []) {
+  const held = new Set(actions);
+  const pressed = new Set(taps);
+  for (let i = 0; i < frames; i++) {
+    g.step(held, pressed);
+    pressed.clear();
+  }
+}
 
-test('ready and pause freeze combat; a jump can land on a platform', () => {
-  const game = new Game();
-  game.step(actions(), actions());
-  assert.equal(game.enemies[0].age, 0);
-  game.p.x = 310;
-  game.step(actions(), actions('jump'));
-  game.pause();
-  const state = JSON.stringify(game);
-  for (let i = 0; i < 30; i++) game.step(actions('fire'), actions());
-  assert.equal(JSON.stringify(game), state);
-  game.pause();
-  for (let i = 0; i < 42; i++) game.step(actions(), actions());
-  assert.equal(game.p.y, stages[0].platforms[0][1]);
-  assert.equal(game.p.grounded, true);
-});
-
-test('walking over the H crate triples the firing rate without using missiles', () => {
-  const game = new Game();
-  for (let i = 0; i < 15; i++) game.step(actions('fire'), actions());
-  assert.equal(game.shots.filter(s => s.type === 'pistol').length, 1);
-  assert.equal(game.p.heavy, false);
-  for (let i = 0; i < 58; i++) game.step(actions('right'), actions());
-  assert.equal(game.p.heavy, true);
-  assert.equal(game.notice.text, 'HEAVY MACHINE GUN');
-  for (let i = 0; i < 15; i++) game.step(actions('fire', 'up'), actions());
-  assert.equal(game.shots.filter(s => s.type === 'mg').length, 3);
-  assert.equal(game.p.missiles, 10);
-});
-
-test('a full launcher leaves the missile pickup until ammo is spent', () => {
+test('breaking the H crate does not equip it; walk past and double back', () => {
   const g = new Game();
-  const crate = g.items.find(item => item.type === 'rockets');
-  g.p.x = crate.x;
-  g.p.missiles = 30;
-  g.step(actions('right'), actions());
-  assert.ok(g.items.includes(crate));
-  g.step(actions('rocket'), actions());
-  assert.equal(g.p.missiles, 30);
-  assert.equal(g.notice.text, 'ENEMY CHASER +1');
-  assert.ok(!g.items.includes(crate));
+  const p = g.p;
+  run(g, 30, ['fire']);
+  assert.ok(g.items.some(i => i.type === 'H' && i.z === 6));
+  assert.equal(p.weapon, 'pistol');
+  assert.equal(p.ammo, 0);
+  run(g, 21, ['left']);
+  run(g, 80, ['up']);
+  assert.equal(p.weapon, 'pistol');
+  run(g, 21, ['right']);
+  run(g, 20, ['down']);
+  assert.equal(p.weapon, 'H');
+  assert.equal(p.ammo, 200);
+  assert.match(g.notice.text, /HEAVY MG/);
+  run(g, 8, ['fire']);
+  assert.equal(p.ammo, 198);
+  run(g, 170, ['up']);
+  assert.equal(p.weapon, 'C');
+  assert.equal(p.ammo, 40);
+  run(g, 160, ['up']);
+  assert.equal(p.ammo, 80);
+  assert.equal(g.notice.text, 'ENEMY CHASER +40');
 });
 
-test('Enemy Chaser steers toward and destroys a moving airborne target', () => {
-  const game = new Game();
-  game.enemies = [];
-  const drone = game.spawn('drone', 230);
-  game.step(actions('rocket'), actions());
-  const rocket = game.shots[0];
-  const angle = rocket.angle;
-  for (let i = 0; i < 58; i++) game.step(actions(), actions());
-  assert.notEqual(rocket.angle, angle);
-  assert.notEqual(drone.x, drone.home);
-  assert.ok(drone.hp <= 0);
-  assert.equal(game.p.missiles, 9);
+test('duplicates replenish, full ammo leaves the pickup, final shot restores pistol', () => {
+  for (const type of ['C', 'H']) {
+    const g = new Game(), p = g.p;
+    const item = { type, x: 0, z: 0 };
+    assert.ok(g.collect(item));
+    p.ammo--;
+    assert.ok(g.collect(item));
+    assert.equal(p.ammo, weapons[type].ammo * 2 - 1);
+    assert.ok(g.collect(item));
+    assert.equal(g.collect(item), false);
+    p.ammo = 1;
+    run(g, 1, ['fire']);
+    assert.equal(g.shots[0].type, type);
+    assert.equal(p.weapon, 'pistol');
+    assert.equal(p.ammo, 0);
+    run(g, 40, ['fire']);
+    assert.equal(p.ammo, 0);
+  }
 });
 
-test('an upward shell reaches a drone just above the turret', () => {
+test('a Chaser curves in three dimensions after a moving drone', () => {
+  const g = new Game();
+  g.enemies = [];
+  const target = g.spawn('drone', 0, 13);
+  g.collect({ type: 'C', x: 0, z: 0 });
+  run(g, 1, ['fire']);
+  const shot = g.shots[0];
+  assert.equal(shot.target, target);
+  target.home = 4;
+  run(g, 10);
+  assert.ok(shot.vx > .1 && shot.y > 1.5 && shot.z > 3);
+  run(g, 36);
+  assert.ok(target.hp <= 0);
+});
+
+test('strafe around a target, turn to face it automatically and retreat', () => {
+  const g = new Game();
+  g.cover = [];
+  g.enemies = [];
+  const target = g.spawn('brute', 0, 4);
+  run(g, 32, ['left']);
+  run(g, 65, ['up']);
+  assert.equal(g.target, target);
+  assert.ok(g.p.yaw > Math.PI / 2);
+  run(g, 64, ['right']);
+  assert.ok(g.p.yaw < -Math.PI / 2);
+  run(g, 65, ['down']);
+  assert.ok(g.p.z < .01 && g.p.yaw < 0);
+});
+
+test('cover blocks movement and shots, supports jumping on top and breaks under fire', () => {
+  const g = new Game();
+  g.enemies = [];
+  run(g, 65, ['up']);
+  assert.ok(g.p.z < 5);
+  run(g, 13, ['up'], ['jump']);
+  run(g, 30);
+  assert.equal(g.p.y, 1.6);
+  assert.equal(g.p.grounded, true);
+  run(g, 35, ['down']);
+  assert.equal(g.p.y, 0);
+  const crate = g.cover[0];
+  g.shoot({ x: 0, z: 9, y: 1 }, g.p, 'enemy', .3);
+  run(g, 15);
+  assert.equal(crate.hp, 2);
+  assert.equal(g.p.hp, 6);
+  run(g, 10, ['fire']);
+  assert.ok(!g.cover.includes(crate));
+});
+
+test('tank guns are independent; airborne exit prompts to land, pilot retains ammo', () => {
+  const g = new Game(), p = g.p;
+  run(g, 455, ['up', 'fire']);
+  const ammo = p.ammo;
+  const tank = g.nearby;
+  assert.equal(p.weapon, 'C');
+  run(g, 18, ['fire', 'special'], ['ride', 'jump']);
+  assert.equal(p.ride, tank);
+  assert.equal(tank.shells, 11);
+  assert.equal(p.grenades, 8);
+  run(g, 1, [], ['ride']);
+  assert.equal(g.notice.text, 'LAND TO EXIT');
+  assert.equal(p.ride, tank);
+  run(g, 20);
+  run(g, 1, [], ['ride']);
+  assert.equal(p.ride, null);
+  assert.equal(p.weapon, 'C');
+  assert.equal(p.ammo, ammo);
+  assert.equal(tank.z, p.z);
+});
+
+test('jumping tank hits a low drone within the barrel', () => {
   const g = new Game();
   g.p.ride = g.tanks[0];
-  const drone = g.spawn('drone', g.p.x);
-  drone.y = drone.altitude = floor - 49;
-  for (let i = 0; i < 3; i++) g.step(actions('up', 'fire'), actions());
-  assert.ok(drone.hp <= 0);
+  g.p.y = .86;
+  const drone = g.spawn('drone', 0, .2);
+  drone.y = 2.5;
+  run(g, 1, ['fire']);
+  assert.equal(drone.hp, drone.max - weapons.tank.damage);
 });
 
-test('tank can be parked, remounted and destroyed without consuming pilot HP', () => {
-  const game = new Game();
-  const tank = game.tanks[0];
-  tank.x = game.p.x;
-  game.step(actions('right'), actions('ride'));
-  assert.equal(game.p.ride, tank);
-  game.step(actions(), actions('jump'));
-  game.step(actions(), actions('ride'));
-  assert.equal(game.p.ride, tank);
-  assert.equal(game.notice.text, 'LAND TO EXIT');
-  for (let i = 0; i < 35; i++) game.step(actions(), actions());
-  game.step(actions(), actions('ride'));
-  assert.equal(game.p.ride, null);
-  assert.equal(tank.x, game.p.x);
-  assert.ok(game.p.y < floor);
-  for (let i = 0; i < 40; i++) game.step(actions(), actions());
-  game.step(actions(), actions('ride'));
-  const armor = tank.armor;
-  for (let i = 0; i < armor; i++) {
-    game.p.immune = 0;
-    game.hurt();
-  }
-  assert.equal(game.p.ride, null);
-  assert.equal(tank.armor, 0);
-  assert.equal(game.p.hp, 6);
-});
-
-test('a continue resets only the failed stage and its score', () => {
-  const game = new Game();
-  game.load(1, 5000);
-  game.score += 50;
-  game.p.hp = 1;
-  game.hurt();
-  assert.equal(game.mode, 'lost');
-  for (let i = 0; i < 60; i++) game.step(actions(), actions());
-  game.start();
-  assert.equal(game.index, 1);
-  assert.equal(game.score, 5000);
-  assert.equal(game.p.hp, 6);
-});
-
-test('inactive bosses cannot attract missiles or take nearby blast damage', () => {
-  for (const stage of stages.keys()) {
+test('inactive bosses reject target lock, direct and splash damage; retreat cannot freeze the fight', () => {
+  for (const i of stages.keys()) {
     const g = new Game();
-    g.load(stage, 0);
-    g.start();
-    const boss = g.boss;
-    g.camera = boss.x - 500;
-    g.enemies = [boss];
-    assert.equal(g.closest(g.p, () => true), null);
-    const drone = g.spawn('drone', boss.x - 48);
-    drone.y = boss.y;
-    g.shoot({ x: drone.x - 5, y: drone.y }, 0, 'rocket', 5);
-    g.advance(g.shots[0]);
-    assert.ok(drone.hp <= 0);
-    assert.equal(boss.hp, boss.max);
-    assert.equal(boss.age, 0);
+    g.load(i, 0);
+    const b = g.boss;
+    g.enemies = [b];
+    g.cover = [];
+    g.gates = [];
+    g.p.z = b.z - 24;
+    run(g, 180, ['fire', 'special']);
+    assert.equal(g.target, null);
+    assert.equal(b.age, 0);
+    g.damage(b, 1000);
+    const enemy = g.spawn('drone', 0, b.z - 1);
+    g.shoot(enemy, b, 'shell', .52);
+    run(g, 1);
+    assert.ok(enemy.hp <= 0);
+    assert.equal(b.hp, b.max);
+    run(g, 13, ['up']);
+    assert.ok(b.age > 0);
+    run(g, 20, ['down']);
+    const age = b.age;
+    run(g, 100, ['fire']);
+    assert.ok(b.age > age && g.hazards.length);
   }
 });
 
-test('a full input-only run must activate every boss before beating it', () => {
-  const g = new Game();
-  for (let stage = 0; stage < stages.length; stage++) {
-    g.start();
-    assert.equal(g.index, stage);
-    let held = 0;
-    for (let i = 0; i < 5400 && g.mode === 'playing'; i++) {
-      const keys = actions('fire');
-      if (g.p.x >= g.stage.length - 428 && held < 800) {
-        g.step(keys, actions());
-        held++;
-        assert.equal(g.boss.age, 0);
-        assert.equal(g.boss.hp, g.boss.max);
-        continue;
-      }
-      if (g.p.x < g.stage.length - 330) keys.add('right');
-      if (g.boss.age || i % 96 === 0) keys.add('rocket');
-      const enter = g.nearby && (!g.p.ride || g.nearby.armor > g.p.ride.armor);
-      g.step(keys, enter ? actions('ride') : actions());
+test('rescuing the gunner drops a weapon and removes boss artillery', () => {
+  for (const i of stages.keys()) for (const save of [true, false]) {
+    const g = new Game();
+    g.load(i, 0);
+    g.enemies = [g.boss];
+    g.gates = [];
+    if (save) {
+      g.p.x = g.rescue.x;
+      g.p.z = g.rescue.z;
+      run(g, 1, ['up']);
+      assert.ok(g.items.some(item => item.type === 'H' && item.z === g.rescue.z + 2));
+      assert.equal(g.p.weapon, 'pistol');
     }
-    assert.equal(g.mode, stage === 2 ? 'won' : 'clear', g.stage.name);
-    assert.equal(g.ambushes.length, 0);
-    assert.equal(held, 800);
-    assert.ok(g.boss.age > 0);
-    assert.ok(g.boss.hp <= 0);
-    for (let i = 0; i < 60; i++) g.step(actions(), actions());
+    g.p.x = 0;
+    g.p.z = g.boss.z - 20;
+    run(g, 96, ['left']);
+    assert.equal(g.boss.turret, !save);
+    assert.equal(g.boss.hp, g.boss.max - (save ? 75 : 0));
+    assert.equal(g.hazards.length > 0, !save);
+    assert.ok(g.shots.some(s => s.type === 'enemy'));
   }
+});
+
+test('shell impact can be dodged by retreating in depth', () => {
+  for (const move of [false, true]) {
+    const g = new Game();
+    g.p.z = 16;
+    g.hazards.push({ x: 0, y: .1, z: 16, life: 35 });
+    g.start();
+    run(g, 35, move ? ['down'] : []);
+    assert.equal(g.p.hp, move ? 6 : 5);
+  }
+});
+
+test('pause freezes simulation; losing retries only the current stage', () => {
+  const g = new Game();
+  g.load(1, 1250);
+  run(g, 10, ['right', 'fire']);
+  const x = g.p.x;
+  g.pause();
+  run(g, 120, ['right', 'fire']);
+  assert.equal(g.p.x, x);
+  g.pause();
+  run(g, 5, ['right', 'fire']);
+  assert.ok(g.p.x > x);
+  run(g, 2000);
+  assert.equal(g.mode, 'lost');
   g.start();
+  assert.equal(g.index, 1);
+  assert.equal(g.score, 1250);
+  assert.equal(g.p.hp, 6);
+});
+
+test('beat all three missions, survive the ambushes and restart using player inputs', () => {
+  const g = new Game();
+  for (const i of stages.keys()) {
+    assert.equal(g.index, i);
+    const p = g.p;
+    let gates = 0;
+    for (let frame = 0; frame < 4500; frame++) {
+      const t = g.nearby;
+      const board = t && t.z >= p.z && (!p.ride || t.armor > p.ride.armor);
+      const held = ['up', 'fire'];
+      if (g.boss.age) held.push('special');
+      if (g.lock === 479) gates++;
+      run(g, 1, held, board ? ['ride'] : []);
+      if (g.mode !== 'playing') break;
+    }
+    assert.equal(gates, g.stage.gates.length);
+    assert.ok(g.boss.age > 0);
+    assert.equal(g.mode, i === stages.length - 1 ? 'won' : 'clear');
+    run(g, 60);
+    g.start();
+  }
   assert.equal(g.index, 0);
   assert.equal(g.score, 0);
 });

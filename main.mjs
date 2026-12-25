@@ -158,9 +158,13 @@ window.addEventListener('keydown', e => {
   else if (bindings[code]) press(code, bindings[code]);
 });
 window.addEventListener('keyup', e => release(e.code));
-window.addEventListener('blur', () => {
+function suspend() {
   reset();
   if (game.mode === 'playing') togglePause();
+}
+window.addEventListener('blur', suspend);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) suspend();
 });
 
 const interval = 1000 / 60;

@@ -61,6 +61,7 @@ export class Game {
     this.items.push({ type: 'H', x: 3, z: end - 18 });
     this.boss = this.spawn('boss', 0, end);
     this.boss.turret = true;
+    this.boss.volley = 0;
   }
 
   crate(x, z, drop) {
@@ -167,6 +168,13 @@ export class Game {
     p.grounded = p.y === 0;
     if (p.grounded) p.vy = 0;
     const limit = this.lock ? this.gates[0] : this.stage.length - 4;
+    // Landing on a box must not trap the pilot inside its collision volume.
+    if (!p.ride && p.vy <= 0 && p.y <= 1.6 && p.y - p.vy >= 1.6 &&
+        this.cover.some(c => Math.abs(c.x - p.x) < 1.25 && Math.abs(c.z - p.z) < 1.25)) {
+      p.y = 1.6;
+      p.vy = 0;
+      p.grounded = true;
+    }
     const fits = (x, z) => {
       if (p.y > 1.55) return true;
       for (const crate of this.cover) {
@@ -220,14 +228,14 @@ export class Game {
       vx, vy: type === 'C' ? .24 : dy * scale, vz, target });
   }
 
-  fire(keys) {
+  fire(keys, pressed) {
     const p = this.p;
     const origin = { x: p.x, y: p.y + (p.ride ? 1.45 : 1.12), z: p.z };
     const type = p.ride ? 'tank' : p.weapon;
     this.target = this.closest(origin, type !== 'C');
     const target = this.target || { x: p.x, y: origin.y, z: p.z + 20 };
     p.yaw = Math.atan2(target.x - p.x, target.z - p.z);
-    if (keys.has('fire') && !p.fire) {
+    if ((keys.has('fire') || pressed.has('fire')) && !p.fire) {
       this.shoot(origin, target, type, type === 'C' ? .32 : .72);
       p.fire = weapons[type].rate;
       this.sound(type === 'C' ? 'rocket' : type === 'pistol' ? 'pistol' : 'gun');
@@ -236,7 +244,7 @@ export class Game {
         this.announce('PISTOL / UNLIMITED');
       }
     }
-    if (keys.has('special') && !p.reload && (p.ride ? p.ride.shells : p.grenades)) {
+    if ((keys.has('special') || pressed.has('special')) && !p.reload && (p.ride ? p.ride.shells : p.grenades)) {
       if (p.ride) p.ride.shells--;
       else p.grenades--;
       this.shoot(origin, target, p.ride ? 'shell' : 'grenade', .52);
@@ -285,7 +293,8 @@ export class Game {
   attack(e) {
     const p = this.p;
     const boss = e === this.boss;
-    if (e.z - p.z > (boss ? 23 : 24) || e.z < p.z - 4) return;
+    const wakeDistance = boss ? 23 : 24;
+    if (e.z - p.z > wakeDistance && !(boss && e.age) || e.z < p.z - 4) return;
     e.age++;
     if (e.flash) e.flash--;
     if (e.type === 'drone' || boss) {
@@ -296,7 +305,7 @@ export class Game {
       e.x = e.home + Math.sin(e.age * .038) * 1.15;
     }
     e.yaw = Math.atan2(p.x - e.x, p.z - e.z);
-    if (boss && e.age === 45 && this.rescue.freed) {
+    if (boss && this.rescue.freed && e.turret && e.age >= 45) {
       e.turret = false;
       this.burst({ ...e, y: e.y + 1.6 }, 2);
       this.damage(e, 75);
@@ -307,10 +316,20 @@ export class Game {
       else this.hurt();
     }
     if (e.hp <= 0 || --e.fire > 0) return;
+    if (boss) e.volley++;
     const spread = boss ? this.index + 1 : e.type === 'brute' ? 1 : 0;
     const target = { x: p.x, y: p.y + .76, z: p.z };
     for (let i = -spread; i <= spread; i++) this.shoot(e, target, 'enemy', boss ? .16 : .115, i * .18);
-    if ((boss && e.turret) || e.type === 'brute') this.hazards.push({ x: p.x, y: .1, z: p.z, life: 70 });
+    if ((boss && e.turret) || e.type === 'brute') {
+      this.hazards.push({ x: p.x, y: .1, z: p.z, life: 70 });
+      if (boss && this.index) {
+        // Ironclad rakes the road crosswise. Leviathan alternates axes.
+        const along = this.index === 2 && e.volley % 2;
+        for (const s of [-1, 1]) {
+          this.hazards.push({ x: p.x + (along ? 0 : 4 * s), y: .1, z: p.z + (along ? 4 * s : 0), life: 78 });
+        }
+      }
+    }
     e.fire = boss ? 77 - this.index * 8 : 140 - this.index * 12;
   }
 
@@ -385,7 +404,7 @@ export class Game {
       }
       if (--this.lock === 0) this.gates.shift();
     }
-    this.fire(keys);
+    this.fire(keys, pressed);
     for (const e of this.enemies) if (this.mode === 'playing' && e.hp > 0) this.attack(e);
     this.shots = this.shots.filter(s => this.advance(s));
     this.enemies = this.enemies.filter(e => e.hp > 0);

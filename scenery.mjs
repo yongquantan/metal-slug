@@ -27,9 +27,9 @@ function layer(width, draw) {
 function sky(c, p, index, rand) {
   const grad = c.createLinearGradient(0, 0, 0, 164);
   p.sky.forEach((v, i) => grad.addColorStop(i / 2, v));
-  box(c, 0, 0, W, H, grad);
+  box(c, 0, 0, c.canvas.width, H, grad);
   if (index === 2) {
-    for (let i = 0; i < 130; i++) box(c, rand(W), rand(107), 1, 1, '#cfeaff');
+    for (let i = 0; i < 130; i++) box(c, rand(c.canvas.width), rand(107), 1, 1, '#cfeaff');
   }
   if (index) {
     const color = index === 1 ? '#fff8a9' : '#b0efff';
@@ -39,12 +39,6 @@ function sky(c, p, index, rand) {
     if (index === 2) {
       for (let i = 0; i < 18; i++) disc(c, 185 + rand(37), 66 + rand(41), 2 + rand(6), '#94d7ff');
     }
-  }
-  for (let y = 161; y < H; y++) {
-    const color = p.sea[y < 166 ? 2 : y < 183 ? 1 : 0];
-    box(c, 0, y, W, 1, color);
-    for (let i = 0; i < 17; i++) box(c, rand(W), y, rand(30), 1, p.sea[rand(3)]);
-    if (index) box(c, 171 + rand(44), y, 10 + rand(43), 1, index === 1 ? '#ffbd55' : '#b880db');
   }
 }
 
@@ -168,7 +162,7 @@ export function level(v, game) {
       b(x, .78, z, .4, .12, 6, '#bbc5c4');
       b(x, .59, z, .52, 1.21, .55, '#27324b');
       b(x, 1.14, z, .53, .19, .55, index === 2 ? '#66faff' : '#ffb331');
-      if (i % 4 === 0) {
+      if (!index && i % 4 === 0) {
         for (let j = 0; j < 1 + i % 3; j++) {
           const paint = ['#da5631', '#2b86ab', '#dc9332'][(i + j) % 3];
           b(s * 10, 1.36 + 2.72 * j, z, 3.7, 2.7, 5.8, paint);
@@ -179,7 +173,7 @@ export function level(v, game) {
         }
       }
       if (index === 0 && i % 4 === 1) palm(v, s * 9, z, s);
-      if (i % 6 === 2) {
+      if (!index && i % 6 === 2) {
         const crane = index === 2 ? '#805bb2' : '#de5830';
         b(s * 12, 5, z, .85, 12, 1, crane);
         b(s * 10, 8, z, 11, .84, 1.5, crane);
@@ -189,14 +183,39 @@ export function level(v, game) {
         b(s * 5, 6.8, z, .08, 2.4, .08, metal);
         b(s * 5, 5.6, z, .48, .45, .48, '#ffb238');
       }
-      if (index === 1 && i % 3 === 0) {
-        b(s * 14, 5, z, 2, 13, 2, metal);
-        for (let j = 0; j < 4; j++) b(s * 14, 7 + j, z, 2.2, .5, 2.2, '#ff7524');
+      if (index === 1) {
+        b(s * 9, 1.7, z, 1, 1, 6, '#d75e34');
+        b(s * 9, 1.7, z, 1.2, 1.2, .4, metal);
+        if (i % 3 === 0) {
+          b(s * 12, 5, z, 2, 13, 2, metal);
+          for (let j = 0; j < 4; j++) b(s * 12, 7 + j, z, 2.2, .5, 2.2, '#ff7524');
+          b(s * 12, 11.8, z, 1.7, 1 + Math.sin(game.tick * .21 + i), 1.7, '#ffdb59');
+          b(s * 12, 4, z, 6.3, .4, 4, metal);
+          b(s * 9.3, 2, z, .4, 5, .4, '#ed9c32');
+        }
+        if (i % 6 === 1) b(s * 6, 7.7, z, 12, .85, .85, '#ae4331');
       }
       if (index === 2) {
         b(s * 15, 3, z, 4, 8 + i % 5, 5, '#29204e');
         b(s * 12.9, 4, z, .12, .28, 4, i % 2 ? '#ff57b5' : '#4afffb');
+        if (i % 3 === 0) {
+          b(s * 9.4, 4, z, 2.7, 11, 2.8, '#594885');
+          b(s * 9.4, 8, z, 3, .32, 3, '#30ecff');
+          for (let j = 0; j < 4; j++) b(s * (8 - j * .82), 6 + j * .79, z, 1.55, 1.3, 1.3, metal);
+          b(s * 2.6, 8.8, z, 5.2, 1.2, 1.2, metal);
+          b(s * 2.6, 8.6, z - .65, 4.4, .16, .12, '#ff57b5');
+        }
       }
+    }
+  }
+  const gate = game.gates[0];
+  if (gate < p.z + 35) {
+    for (let i = -7; i <= 7; i++) {
+      b(i, .06, gate + 1, .75, .1, .32, game.lock ? '#ff4223' : '#ffc447');
+    }
+    if (game.lock) for (const s of [-1, 1]) {
+      b(s * 7.3, 1.55, gate + 1, .25, 3.1, .25, metal);
+      b(s * 7.3, 3.1, gate + 1, .48, .4, .48, game.tick % 30 < 15 ? '#ff4223' : '#ffc447');
     }
   }
   for (const crate of game.cover) {

@@ -34,14 +34,6 @@ export function poly(c, color, ...coords) {
   }
 }
 
-export function sprite(c, x, y, rows, colors, size = 1) {
-  rows.forEach((row, j) => {
-    for (let i = 0; i < row.length; i++) {
-      if (colors[row[i]]) box(c, x + i * size, y + j * size, size, size, colors[row[i]]);
-    }
-  });
-}
-
 const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789:/+-.!?';
 const glyphs = [
   '0e11111f111111','1e11111e11111e','0f10101010100f','1e11111111111e',

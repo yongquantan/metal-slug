@@ -23,7 +23,7 @@ function hud(c, game) {
   const name = p.ride ? 'VULCAN' : weapons[p.weapon].name;
   label(c, name, 16, 30, cream);
   label(c, p.ride || p.weapon === 'pistol' ? 'INF' : '' + p.ammo, 70, 30, '#68f4e4');
-  label(c, 'K' + (p.ride ? p.ride.shells : p.grenades), 99, 30, gold);
+  label(c, (p.ride ? 'S' + p.ride.shells : 'G' + p.grenades), 99, 30, gold);
   if (p.ride) {
     for (let i = 0; i < 8; i++) box(c, 10 + i * 14, 44, 12, 4, i < p.ride.armor ? '#b8ed59' : '#41485a');
   }
@@ -44,6 +44,10 @@ function hud(c, game) {
   panel(c, W - 96, 9, 87, 34);
   label(c, 'SCORE', W - 88, 14, gold);
   label(c, String(game.score).padStart(6, '0'), W - 88, 24, cream, 2);
+  if (game.rescue.freed) {
+    panel(c, W - 96, 46, 87, 14);
+    label(c, game.boss.turret ? 'GUNNER READY' : 'TURRET DOWN', W - 88, 50, '#6bfcd4');
+  }
   if (game.lock) {
     panel(c, 190, 36, 100, 16);
     label(c, 'SURVIVE : ' + Math.ceil(game.lock / 60), 240, 40, gold, 1, true);
@@ -52,8 +56,9 @@ function hud(c, game) {
     }
   }
   if (game.boss.age && game.boss.hp > 0) {
-    label(c, game.stage.boss, W / 2 + 1, 39, ink, 1, true);
-    label(c, game.stage.boss, W / 2, 38, cream, 1, true);
+    panel(c, 176, 34, 128, 19);
+    label(c, game.stage.boss, 180, 38, cream);
+    label(c, game.boss.turret ? 'TURRET ON' : 'DISABLED', 245, 38, gold);
     box(c, 176, 47, 128, 6, ink);
     box(c, 177, 48, 126 * game.boss.hp / game.boss.max, 4, '#f43343');
   }
@@ -79,7 +84,7 @@ function overlay(c, game) {
   label(c, '0' + (game.index + 1) + ' / ' + game.stage.name, 240, 89, gold, 1, true);
   label(c, title, 240, 108, cream, 2, true);
   box(c, 167, 138, 146, 21, '#ff692c');
-  label(c, 'Enter : ' + action, 240, 145, ink, 1, true);
+  label(c, 'Tap / Enter : ' + action, 240, 145, ink, 1, true);
 }
 
 
@@ -99,7 +104,7 @@ function markers(c, v, game) {
     if (!crate.drop || crate.z < p.z - 2 || crate.z > p.z + 20) continue;
     const a = v.project(crate.x, .82, crate.z - .9);
     label(c, 'H', a.x, a.y - 7, gold, 2, true);
-    if (game.mode === 'ready') banner(c, a.x, a.y - 46, 'J BREAK', gold);
+    if (game.mode === 'ready') banner(c, a.x, a.y - 46, 'FIRE TO BREAK', gold);
   }
   for (const item of game.items) {
     if (item.z < p.z - 2 || item.z > p.z + 24) continue;
@@ -109,8 +114,20 @@ function markers(c, v, game) {
   }
   for (const h of game.hazards) {
     for (let i = 0; i < 40; i++) {
-      const a = v.project(h.x + Math.sin(i * Math.PI / 20) * 2.25, .08, h.z + Math.cos(i * Math.PI / 20) * 2.25);
+      const z = h.z + Math.cos(i * Math.PI / 20) * 2.25;
+      if (z <= v.z + 1) continue;
+      const a = v.project(h.x + Math.sin(i * Math.PI / 20) * 2.25, .08, z);
       box(c, a.x - 2, a.y, 5, 3, h.life % 18 < 9 ? '#ff1245' : gold);
+    }
+  }
+  const target = game.target;
+  if (target?.hp > 0 && target.z >= p.z - 2 && target.type !== 'crate') {
+    const a = v.project(target.x, target.y, target.z);
+    const r = Math.round(target.r * a.scale + 3);
+    for (const s of [-1, 1]) for (const t of [-1, 1]) {
+      const x = a.x + s * r, y = a.y + t * r;
+      box(c, x, y, -s * 4, t, cream);
+      box(c, x, y, s, -t * 4, cream);
     }
   }
   for (const s of game.shots) {
