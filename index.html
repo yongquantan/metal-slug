@@ -7,6 +7,7 @@
   <title>Riptide — Run &amp; Gun</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23ff652b' d='M3 5h28l-4 6H3zm0 8h22l-4 6H3zm0 8h16l-4 6H3z'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./board.css">
 </head>
 <body>
 <main id="cabinet">
@@ -21,6 +22,9 @@
     </h1>
     <div id="meter" aria-label="Frame rate"><span id="fps">--</span> FPS</div>
     <div class="tools">
+      <button id="scores" aria-label="High scores" title="High scores" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24"><path d="M6 4h12v5a6 6 0 0 1-12 0zm0 2H2v1a5 5 0 0 0 5 5m11-6h4v1a5 5 0 0 1-5 5m-5 3v5m-5 0h10"/></svg>
+      </button>
       <button id="sound" aria-label="Mute sound" title="Mute sound (M)">
         <svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z"/><path class="on" d="M16 9q3 3 0 6m3-9q6 6 0 12"/><path class="off" d="m16 9 6 6m0-6-6 6"/></svg>
       </button>
@@ -46,6 +50,40 @@
     <button data-key="special"><kbd>K</kbd><span>Grenade</span></button>
     <button data-key="ride"><kbd>E</kbd><span>Tank</span></button>
   </nav>
+  <dialog id="board" aria-labelledby="board-title" data-endpoint="">
+    <div class="board-line">
+      <h2 id="board-title">High scores</h2>
+      <button id="board-close" aria-label="Close high scores" autofocus>×</button>
+    </div>
+    <div class="board-line board-best">
+      <span id="best-label">Personal best</span><strong id="best">0</strong>
+    </div>
+    <p>Win or lose, your best score at the end of a stage counts. Retries never lower it.</p>
+    <section id="lobby" hidden>
+      <h3>Friends only</h3>
+      <p>Create or join a board to share your best and future records under a generated callsign. Anyone with the link can join.</p>
+      <button id="create-board">Create private board</button>
+      <form id="join-board" class="board-line">
+        <input id="invite" aria-label="Invite link" placeholder="Invite link" autocomplete="off" maxlength="512" required>
+        <button>Join</button>
+      </form>
+    </section>
+    <section id="squad" hidden>
+      <div class="board-line">
+        <h3>Friends</h3>
+        <button id="refresh-board">Refresh</button>
+      </div>
+      <ol id="standings" aria-label="Friends ranked by high score"></ol>
+      <div class="board-line">
+        <button id="copy-link">Copy invite link</button>
+        <button id="leave-board">Leave</button>
+      </div>
+      <input id="manual-link" aria-label="Copy this invite link" readonly hidden>
+      <p>Leaving stops sharing but keeps your posted score. Boards expire after 24 hours of inactivity.</p>
+    </section>
+    <p id="local-only">This version saves scores on this browser only.</p>
+    <p id="board-status" role="status"></p>
+  </dialog>
 </main>
 <script type="module" src="./main.mjs"></script>
 </body>

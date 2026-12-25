@@ -23,6 +23,20 @@ Fight through Breaker Bay, Ember Works and Midnight Spire. Survive timed ambushe
 
 Ironclad barrages leave one safe lane. Strafe into it to avoid the strike and hit exposed armor for full damage. Leviathan alternates lateral and forward/backward dodges. Rescuing the gunner disables artillery, not the boss's guns.
 
+## Private high scores
+
+For a local test, run `node server.mjs` with Node.js 20+ instead of the static server. Open [127.0.0.1:8765](http://127.0.0.1:8765), select the trophy, **Create private board** and **Copy invite link**. Open the link in a different browser on the same machine and press **Join**. Anyone with the link and access to the server can join, up to 16 players. Keep it private. The invitation is a URL fragment, removed from the address bar on arrival. Opening it does not join automatically.
+
+Clearing a stage, winning or losing saves your highest cumulative score on this browser. Joining shares that best and future improvements under an assigned callsign. Open the trophy or press **Refresh** to sync. **Leave** stops future sharing, not already posted scores. Browser storage holds your best, random player key and current invite. Clearing it starts a new identity. No accounts, real names or score verification: play on trust.
+
+### Vercel path for friends on separate devices
+
+1. Use Vercel's **Other** preset at the repo root with build command `node build.mjs` and output directory `dist`. Keep the Node Function in `api/scores.mjs` at the project root, outside the static output.
+2. To enable sharing, configure a dedicated Upstash Redis database's `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` as private build and function environment variables before building. Keep preview and production data separate. Only the endpoint path enters the HTML, never credentials.
+3. Restrict access to friends and rate-limit `POST /api/scores` before enabling the service. Don't log request bodies. Players open the HTTPS invite and press **Join**; no install or local server is needed.
+
+Redis updates each board atomically across function instances. Boards expire after 24 hours of inactivity. The loopback test server uses the same API but keeps at most 100 boards in memory and resets on restart. Static hosting (including GitHub Pages) and builds without both settings keep personal bests only, with no score requests.
+
 ## Development
 
 Run `node --test` with Node.js 20+ for simulation tests including an input-driven campaign. The simulation runs at a fixed 60 Hz. The FPS display counts actual animation callbacks, not simulation steps.
