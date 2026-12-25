@@ -81,7 +81,7 @@ canvas {
 }
 canvas.action { cursor: pointer; }
 .screen canvas.world { position: absolute; width: calc(100% - 12px); }
-#instruments, #notice { display: none; }
+#launch[hidden], #instruments, #notice { display: none; }
 #launch:not([hidden]) {
   position: absolute;
   inset: 0;
