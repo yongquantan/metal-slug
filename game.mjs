@@ -176,7 +176,7 @@ export class Game {
       p.grounded = true;
     }
     const fits = (x, z) => {
-      if (p.y > 1.55) return true;
+      if (p.y >= 1.6) return true;
       for (const crate of this.cover) {
         if (crate.hp <= 0 || Math.abs(x - crate.x) > 1.25 || Math.abs(z - crate.z) > 1.25) continue;
         if (!p.ride) return false;

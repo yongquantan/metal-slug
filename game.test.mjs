@@ -106,6 +106,17 @@ test('cover blocks movement and shots, supports jumping on top and breaks under 
   assert.ok(!g.cover.includes(crate));
 });
 
+test('reversing just after leaving cover does not wedge the pilot inside it', () => {
+  const g = new Game();
+  Object.assign(g.p, { z: 6, x: 1.24, y: 1.6 });
+  run(g, 1, ['right']);
+  run(g, 1, ['left']);
+  run(g, 25);
+  assert.equal(g.p.y, 0);
+  run(g, 8, ['right']);
+  assert.ok(g.p.x > 2);
+});
+
 test('tank guns are independent; airborne exit prompts to land, pilot retains ammo', () => {
   const g = new Game(), p = g.p;
   run(g, 455, ['up', 'fire']);
