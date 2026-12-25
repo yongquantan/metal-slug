@@ -53,7 +53,7 @@ function buttonState(button, alternate, name, key) {
 }
 
 function togglePause() {
-  reset();
+  pressed.clear();
   game.pause();
 }
 
@@ -76,6 +76,7 @@ async function fullscreen() {
 
 function activate() {
   enableAudio();
+  if (game.mode === 'paused') return togglePause();
   reset();
   game.start();
 }
