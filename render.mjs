@@ -136,7 +136,7 @@ export function renderer(canvas) {
       c.restore();
     }
     for (const e of game.enemies) {
-      if (e.x < camera - 60 || e.x > camera + W + 60) continue;
+      if (!game.vulnerable(e) || e.x < camera - 60 || e.x > camera + W + 60) continue;
       c.save();
       c.translate(Math.round(e.x), Math.round(e.y));
       if (p.x < e.x) c.scale(-1, 1);

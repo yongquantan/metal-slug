@@ -207,10 +207,14 @@ export class Game {
     }
   }
 
+  vulnerable(e) {
+    return e.hp > 0 && (e !== this.boss || e.age > 0);
+  }
+
   closest(from, accept) {
     let best = null;
     for (const e of this.enemies) {
-      if (e.hp <= 0 || e.x < this.camera - e.w || e.x > this.camera + W + e.w || !accept(e)) continue;
+      if (!this.vulnerable(e) || e.x < this.camera - e.w || e.x > this.camera + W + e.w || !accept(e)) continue;
       if (!best || distance(e, from) < distance(best, from)) best = e;
     }
     return best;
@@ -241,7 +245,7 @@ export class Game {
   }
 
   damage(e, amount) {
-    if (e.hp <= 0) return;
+    if (!this.vulnerable(e)) return;
     e.hp -= amount;
     e.flash = 4;
     if (e.hp > 0) return;

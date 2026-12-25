@@ -89,13 +89,40 @@ test('a continue resets only the failed stage and its score', () => {
   assert.equal(game.p.hp, 6);
 });
 
-test('a full input-only run can beat every boss, then restart', () => {
+test('inactive bosses cannot attract missiles or take nearby blast damage', () => {
+  for (const stage of stages.keys()) {
+    const g = new Game();
+    g.load(stage, 0);
+    g.start();
+    const boss = g.boss;
+    g.camera = boss.x - 500;
+    g.enemies = [boss];
+    assert.equal(g.closest(g.p, () => true), null);
+    const drone = g.spawn('drone', boss.x - 48);
+    drone.y = boss.y;
+    g.shoot({ x: drone.x - 5, y: drone.y }, 0, 'rocket', 5);
+    g.advance(g.shots[0]);
+    assert.ok(drone.hp <= 0);
+    assert.equal(boss.hp, boss.max);
+    assert.equal(boss.age, 0);
+  }
+});
+
+test('a full input-only run must activate every boss before beating it', () => {
   const g = new Game();
   for (let stage = 0; stage < stages.length; stage++) {
     g.start();
     assert.equal(g.index, stage);
+    let held = 0;
     for (let i = 0; i < 5400 && g.mode === 'playing'; i++) {
       const keys = actions('fire');
+      if (g.p.x >= g.stage.length - 428 && held < 800) {
+        g.step(keys, actions());
+        held++;
+        assert.equal(g.boss.age, 0);
+        assert.equal(g.boss.hp, g.boss.max);
+        continue;
+      }
       if (g.p.x < g.stage.length - 330) keys.add('right');
       if (g.boss.age || i % 96 === 0) keys.add('rocket');
       const enter = g.nearby && (!g.p.ride || g.nearby.armor > g.p.ride.armor);
@@ -103,6 +130,8 @@ test('a full input-only run can beat every boss, then restart', () => {
     }
     assert.equal(g.mode, stage === 2 ? 'won' : 'clear', g.stage.name);
     assert.equal(g.ambushes.length, 0);
+    assert.equal(held, 800);
+    assert.ok(g.boss.age > 0);
     assert.ok(g.boss.hp <= 0);
     for (let i = 0; i < 60; i++) g.step(actions(), actions());
   }
