@@ -1,313 +1,149 @@
-import { box, disc, line, poly, sprite, label, ink, cream, gold } from './pixels.mjs';
+import { ink, gold, cream } from './pixels.mjs';
 
-const palette = {
-  x: '#0a1021', n: '#1d2942', b: '#3e5774', s: '#8594a0', w: '#fff5d7',
-  t: '#13516a', a: '#0084a1', c: '#26d9df', i: '#abffff',
-  r: '#a42e34', o: '#ff5924', y: '#ffb630', l: '#ffee72',
-  m: '#ff0474', p: '#ff83e1',
-};
+const steel = '#52617b', grey = '#9aa3ad', hot = '#ff5125', teal = '#10bfcc', navy = '#133651';
 
-export const helmet = [
-  '.....xxxxxxxx...',
-  '...xxccccciicxx.',
-  '..xccaaaccaaaax.',
-  '.xcaataaaattacxx',
-  '.xcaatttttttaaax',
-  'xccatxxxxxxxxxxx',
-  'xatxxnylllllllyx',
-  'xatbbxoywwyyyoyx',
-  'xatnsxrooyooorxx',
-  '.xtbbxxxxxxxxxx.',
-  '..xxxxtttbnbsx..',
-  '....xxxxbbnxx...',
-  '...xoorxxxxxx...',
-];
-
-const torso = [
-  '...xooooooox...',
-  '..xxrrooorrxx..',
-  '.xsxnnrrrntcx..',
-  'xnbxcasnbnacax.',
-  'xbsxaattnnttax.',
-  'xnbxtttbbbbnnx.',
-  'xbnxnnbnssnxxx.',
-  '.xxxnnyyynnxx..',
-  '..xxxxxxxxxxx..',
-];
-
-const gun = [
-  '....xxxxxx............',
-  '...xsssbbsxxxx..xxx...',
-  'xxxxnnnnnnssbxxxxbxxxx',
-  'xbtbbbbbnnnnnnnbsnbbsx',
-  'xnnnyyyynbbbbxxxxbxxxx',
-  '.xxxxnnnxxxnx...xxx...',
-  '...xbsssx.xxx.........',
-  '...xnnnbx.............',
-  '...xxxxxx.............',
-];
-
-const glove = ['.xxxx...', 'xccacxx.', 'xaatsbsx', '.xttnbnx', '..xxxxx.'];
-const pistol = ['..xxx....xx..', '.xxxxxxxxxxxx', '.xsssssssssbx', '.xbbbbnnnnbbx', '.xxxxxxxxxxxx', '.xnbnx.......', '.xxxx........'];
-const sprites = new Map();
-function stamp(c, x, y, rows) {
-  if (!sprites.has(rows)) {
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.max(...rows.map(row => row.length));
-    canvas.height = rows.length;
-    sprite(canvas.getContext('2d'), 0, 0, rows, palette);
-    sprites.set(rows, canvas);
+function soldier(v, p, tick, foe = false) {
+  const b = v.box.bind(v);
+  const step = p.walk ? Math.sin(tick * .33) : 0;
+  const tint = p.immune && tick % 8 < 4 || p.flash;
+  const color = tint ? '#9fffff' : foe ? hot : teal;
+  const trim = foe ? '#7f2732' : '#0a6e86';
+  for (const s of [-1, 1]) {
+    const stride = s * step;
+    b(s * .19, .33, stride * .18, .3, .47, .32, navy);
+    b(s * .19, .16 + Math.max(0, stride) * .16, .04 + stride * .27, .33, .28, .49, ink);
+    b(s * .19, .26 + Math.max(0, stride) * .16, -.15 + stride * .27, .31, .1, .12, steel);
+    b(s * .42, 1.01, .04, .3, .33, .47, color);
+    b(s * .42, .84, .2, .27, .22, .47, trim);
+    b(s * .42, .91, .44, .26, .23, .24, ink);
   }
-  c.drawImage(sprites.get(rows), x, y);
-}
-
-function flash(c, x, y) {
-  poly(c, '#ff6f23', x, y - 5, x + 4, y - 3, x + 12, y - 6, x + 9, y - 1,
-    x + 17, y, x + 8, y + 2, x + 11, y + 6, x, y + 3);
-  poly(c, '#fff9ae', x, y - 3, x + 6, y - 1, x + 13, y, x, y + 3);
-}
-
-function foot(c, x, y) {
-  box(c, x, y, 7, 8, ink);
-  box(c, x + 1, y, 5, 3, '#047591');
-  box(c, x + 1, y + 3, 5, 2, '#35425c');
-  box(c, x + 3, y + 4, 6, 4, ink);
-  box(c, x + 4, y + 5, 4, 1, '#8598a3');
-}
-
-export function hero(c, p, tick) {
-  const step = p.walk ? Math.sin(tick * .35) : 0;
-  const offset = p.grounded ? Math.round(4 * step) : 3;
-  foot(c, -7 - offset, p.grounded ? -8 - Math.max(0, -offset) : -12);
-  foot(c, 1 + offset, p.grounded ? -8 - Math.max(0, offset) : -9);
-  const bob = p.walk ? Math.round(Math.abs(step) * 2) : Math.round(Math.sin(tick * .09) * .7);
-  c.translate(0, bob);
-  for (let i = 1; i < 19; i++) {
-    const y = -18 + Math.sin(tick * .18 - i * .35) * i * .14 - i * .21;
-    box(c, -4 - i, y, 1, 5, ink);
-    box(c, -4 - i, y + 1, 1, 3, '#ff4421');
-    box(c, -4 - i, y + 1, 1, 1, '#ff962c');
+  b(0, .8, 0, .65, .61, .44, trim);
+  b(0, .59, 0, .73, .17, .53, ink);
+  b(0, .88, -.28, .54, .5, .26, navy);
+  b(0, .95, -.39, .43, .2, .1, steel);
+  b(0, .94, -.45, .21, .07, .04, gold);
+  b(0, 1.18, 0, .69, .16, .57, foe ? ink : hot);
+  if (!foe) {
+    for (let i = 0; i < 6; i++) b(-.22 - i * .095, 1.17 + .058 * Math.sin(tick * .17 - i), -.38 - i * .074, .17, .15, .11, i === 5 ? gold : hot);
   }
-  stamp(c, -9, -17, torso);
-  stamp(c, -8, -29, helmet);
-  c.save();
-  c.translate(1, -15);
-  if (p.up) c.rotate(-Math.PI / 2);
-  const recoil = p.fire >= (p.heavy ? 4 : 14) ? -2 : 0;
-  stamp(c, recoil, -4, p.heavy ? gun : pistol);
-  if (recoil) flash(c, p.heavy ? 20 : 11, -1);
-  stamp(c, -6, -1, glove);
-  c.restore();
-}
-
-const robot = [
-  '......xxxxxxx...',
-  '....xxyssoooox..',
-  '...xoyywoorrrox.',
-  '..xoyyoooorrrox.',
-  '.xroorxxxxxxxxxx',
-  '.xroxxnnnnnnnnnx',
-  '.xrbxrooolllllox',
-  '.xrrxxnnnnnnnxx.',
-  '..xxbbxxxxxxbx..',
-  '...xsnnbbbbsx...',
-  '.xxxnxxxxxxxnx..',
-  'xrooxbbnnsnboxx.',
-  'xoyooxsnbbnoorx.',
-  'xorrxbnnssnrrnx.',
-  '.xxxbsnnyynnbx..',
-  '..xnnnxxxxnnnx..',
-  '..xbsx....xsbx..',
-  '..xonx....xrox..',
-  '.xrrrx....xrrox.',
-  '.xxxxx....xxxxx.',
-];
-
-function sentry(c, e) {
-  const walk = Math.round(Math.sin(e.age * .25) * 2);
-  stamp(c, -8, -10 + Math.abs(walk), robot);
-  for (const d of [-1, 1]) {
-    box(c, d * (5 + walk) - 3, 9, 7, 5, ink);
-    box(c, d * (5 + walk) - 2, 10, 5, 2, '#6b6571');
+  b(0, 1.48, 0, .75, .48, .64, ink);
+  b(0, 1.51, .32, .62, .18, .09, foe ? '#ff083f' : gold);
+  b(0, 1.66, 0, .84, .3, .77, color);
+  b(0, 1.84, -.02, .63, .11, .59, color);
+  b(0, 1.73, -.02, .16, .29, .76, foe ? gold : cream);
+  b(0, 1.45, -.33, .72, .22, .11, trim);
+  b(0, 1.46, -.395, .4, .065, .05, ink);
+  for (const s of [-1,1]) {
+    b(s * .41, 1.48, -.03, .13, .33, .4, navy);
+    b(s * .48, 1.48, -.03, .04, .19, .19, grey);
   }
-  box(c, 0, -1, 16, 6, ink);
-  box(c, 2, 0, 13, 2, '#626679');
-  box(c, 7, 1, 4, 1, '#ff4932');
-  box(c, -1, 1, 5, 4, '#e65b32');
+  const length = p.weapon === 'pistol' ? .54 : 1.1;
+  b(.45, 1.12, .45, .24, .25, length, ink);
+  b(.45, 1.17, .44, .26, .15, length * .75, p.weapon === 'C' ? '#73b745' : steel);
+  b(.45, 1.12, .45 + length / 2, .24, .25, .12, grey);
+  if (p.fire && p.fire >= (p.weapon === 'H' ? 3 : 12) && !foe) b(.45, 1.12, .6 + length / 2, .32, .32, .36, gold);
 }
 
-function drone(c, e, tick) {
-  const prop = 3 + tick * 5 % 8;
-  for (const d of [-1, 1]) {
-    const x = d * 12;
-    box(c, x - prop, -10, 2 * prop, 2, ink);
-    box(c, x - 1, -11, 2, 6, ink);
-    box(c, x - 4, -6, 9, 8, ink);
-    box(c, x - 3, -5, 7, 3, '#ee6436');
-    box(c, x - 3, -5, 7, 1, gold);
-    box(c, x - 2, 2, 5, 2 + tick % 3, '#58faff');
-    box(c, x - 1, 2, 3, 2, cream);
+function tank(v, p, foe = false) {
+  const b = v.box.bind(v);
+  const color = p.flash || p.immune && p.immune % 8 < 4 ? '#afffff' : foe ? '#dd4538' : '#7fa638';
+  for (const s of [-1, 1]) {
+    b(s * .96, .42, 0, .62, .74, 3, ink);
+    for (let j = -6; j <= 6; j++) b(s * .99, .42, j * .23, .63, .8, .14, '#324052');
+    b(s * .95, .89, 0, .71, .24, 3.1, color);
+    b(s * .99, .61, -1.52, .38, .16, .1, hot);
   }
-  disc(c, 0, 0, 9, ink);
-  disc(c, 0, -1, 7, '#ab332f');
-  disc(c, 0, -2, 6, '#fb622b');
-  box(c, -3, -7, 7, 2, gold);
-  box(c, -6, -2, 13, 6, ink);
-  disc(c, 1, 0, 3, '#ef2341');
-  box(c, 0, -1, 3, 3, '#fff589');
-  box(c, -2, 7, 6, 4, '#1a1b37');
+  b(0, .75, 0, 1.93, .76, 2.9, color);
+  b(0, 1.19, 0, 1.73, .45, 1.76, navy);
+  b(0, 1.48, 0, 1.69, .46, 1.72, color);
+  b(0, 1.77, -.1, 1.28, .2, 1.42, color);
+  b(0, 1.91, -.29, .73, .14, .62, ink);
+  b(0, 1.55, .81, .66, .5, .54, ink);
+  b(0, 1.55, 1.91, .28, .3, 1.9, steel);
+  b(0, 1.55, 2.85, .47, .44, .43, ink);
+  b(0, 1.55, 3.07, .22, .22, .07, hot);
+  b(-.6, 2.03, -.69, .045, 1.45, .045, ink);
+  b(-.6, 2.73, -.69, .13, .13, .13, gold);
+  for (let i = -2; i <= 2; i++) b(i * .21, .78, -1.48, .15, .34, .08, navy);
 }
 
-function tracks(c, tick) {
-  box(c, -21, -12, 43, 12, ink);
-  box(c, -24, -10, 49, 7, ink);
-  box(c, -21, -10, 43, 8, '#435069');
-  for (let i = -18; i <= 18; i += 9) {
-    disc(c, i, -6, 4, '#14182a');
-    disc(c, i, -6, 2, '#72818b');
+function drone(v, e, tick, boss) {
+  const b = v.box.bind(v);
+  const color = e.flash ? cream : boss ? '#9258c3' : hot;
+  for (const d of [-1,1]) {
+    b(d * .67, 0, 0, .47, .42, .53, ink);
+    b(d * .76, .12, 0, .38, .39, .64, color);
+    b(d * .76, .33, 0, .08, .31, .08, ink);
+    b(d * .76, .48, 0, .42 + .69 * Math.abs(Math.cos(tick * .47)), .055, .18, ink);
+    b(d * .76, -.24, 0, .26, .16, .32, teal);
+    if (boss) {
+      b(d * .65, -.28, .31, .31, .3, .7, navy);
+      b(d * .65, -.28, .68, .23, .22, .18, gold);
+    }
   }
-  for (let i = -21; i < 21; i += 5) box(c, i + tick % 5, -2, 3, 1, '#788183');
+  b(0, 0, 0, 1.15, .72, .87, ink);
+  b(0, .19, 0, 1, .54, .92, color);
+  b(0, .43, 0, .65, .18, .76, color);
+  b(0, 0, .47, .82, .42, .12, ink);
+  b(0, 0, .55, .36, .3, .08, '#ff0d42');
+  b(0, 0, .61, .16, .15, .06, cream);
 }
 
-export function tank(c, p, tick, enemy = false) {
-  const light = enemy ? '#ff9d36' : '#c5e64c', mid = enemy ? '#d54b33' : '#699338';
-  const dark = enemy ? '#722441' : '#2e573a';
-  tracks(c, p.walk ? tick : 0);
-  box(c, -25, -19, 51, 10, ink);
-  box(c, -26, -16, 54, 8, ink);
-  box(c, -24, -17, 48, 7, dark);
-  box(c, -24, -17, 48, 3, mid);
-  box(c, -23, -18, 45, 2, light);
-  for (let x = -21; x < 18; x += 10) {
-    box(c, x, -15, 8, 5, ink);
-    box(c, x + 1, -15, 6, 4, mid);
-    box(c, x + 2, -14, 2, 1, light);
+export function actors(v, game) {
+  const { p, tick } = game;
+  const b = v.box.bind(v);
+  function shadow(x, z, r) {
+    v.model(x, 0, z);
+    b(0, .015, 0, r, .02, r * .84, '#293249');
   }
-  box(c, 20, -15, 6, 4, ink);
-  box(c, 21, -14, 4, 2, cream);
-  c.save();
-  c.translate(1, -24);
-  if (p.up) c.rotate(-Math.PI / 2);
-  const recoil = p.fire > 13 ? -4 : 0;
-  box(c, 0, -3, 38 + recoil, 7, ink);
-  box(c, 0, -1, 36 + recoil, 3, '#52637b');
-  box(c, 0, -2, 34 + recoil, 1, '#bcc4ab');
-  box(c, 29 + recoil, -5, 10, 11, ink);
-  box(c, 30 + recoil, -3, 7, 7, mid);
-  box(c, 30 + recoil, -3, 7, 2, light);
-  if (recoil) flash(c, 35, 0);
-  c.restore();
-  line(c, -14, -29, -18, -42, ink);
-  box(c, -19, -43, 3, 3, '#ff5b33');
-  box(c, -10, -34, 15, 6, ink);
-  box(c, -8, -33, 10, 2, light);
-  box(c, -15, -31, 27, 13, ink);
-  box(c, -18, -27, 34, 9, ink);
-  box(c, -14, -29, 24, 9, mid);
-  box(c, -16, -26, 30, 6, dark);
-  box(c, -13, -29, 21, 2, light);
-  box(c, -10, -26, 8, 5, ink);
-  box(c, -9, -25, 6, 2, enemy ? '#ff5522' : '#6bfcff');
-  box(c, 3, -27, 7, 7, ink);
-  box(c, 4, -26, 5, 5, mid);
-  box(c, 5, -25, 3, 3, light);
-}
-
-function airship(c, e, tick, finale) {
-  const light = finale ? '#d093ff' : '#ffae42', mid = finale ? '#9854cb' : '#d85533';
-  for (const d of [-1, 1]) {
-    const x = d * 34;
-    box(c, x - 10, -16, 20, 32, ink);
-    box(c, x - 7, -14, 14, 24, mid);
-    box(c, x - 7, -14, 14, 4, light);
-    for (let j = 0; j < 4; j++) box(c, x - 6, j * 4 - 6, 12, 2, ink);
-    box(c, x - 6, 16, 13, 6, '#00becd');
-    box(c, x - 4, 16, 9, 8 + tick % 5, '#97ffed');
-    box(c, x - 2, 16, 5, 6, cream);
-    box(c, x - 2, -23, 4, 9, ink);
-    const r = 6 + tick * 6 % 18;
-    box(c, x - r, -22, 2 * r, 3, ink);
+  for (const t of game.tanks) {
+    if (t === p.ride || !t.armor || t.z < p.z - 3 || t.z > p.z + 48) continue;
+    shadow(t.x, t.z, 3);
+    tank(v, t);
   }
-  poly(c, ink, -29,-15, -17,-25, 17,-25, 29,-15, 29,12, 16,25, -16,25, -29,12);
-  box(c, -24, -14, 48, 25, '#404868');
-  box(c, -19, -18, 38, 35, mid);
-  box(c, -16, -22, 32, 6, light);
-  for (const d of [-1, 1]) {
-    box(c, d * 18 - 6, 7, 12, 19, ink);
-    box(c, d * 18 - 4, 8, 8, 13, '#596075');
-    box(c, d * 18 - 3, 19, 6, 4, mid);
+  for (const e of game.enemies) {
+    if (e.z > p.z + 48 || e.z < p.z - 3 || !game.vulnerable(e)) continue;
+    const boss = e === game.boss;
+    shadow(e.x, e.z, e.r * 2);
+    if (e.altitude > 2) {
+      v.model(e.x, e.y, e.z, e.yaw, boss ? 3.2 : 1.2);
+      drone(v, e, tick, boss);
+    } else {
+      v.model(e.x, 0, e.z, e.yaw, boss ? 1.95 : 1);
+      if (e.type === 'sentry') soldier(v, e, tick, true);
+      else tank(v, e, true);
+    }
+    if (boss && e.turret) {
+      v.model(e.x, e.y + 1.65, e.z, e.yaw);
+      b(0, 0, 0, 1.5, .83, 1.2, hot);
+      b(0, .4, .85, .58, .6, 1.3, ink);
+      b(0, .4, 1.56, .42, .4, .14, gold);
+    }
   }
-  disc(c, 0, -1, 16, ink);
-  disc(c, 0, -1, 12, '#730f40');
-  disc(c, 0, -1, 9, '#f4323a');
-  disc(c, 0, -1, e.fire < 24 ? 8 : 5, '#ffcc31');
-  disc(c, 1, -2, 3, cream);
-}
-
-export function enemy(c, e, tick, index) {
-  if (e.type === 'sentry') sentry(c, e);
-  else if (e.type === 'drone') drone(c, e, tick);
-  else if (e.flying) airship(c, e, tick, index === 2);
-  else {
-    c.save();
-    c.translate(0, e.h);
-    const size = e.type === 'boss' ? 1.7 : .8;
-    c.scale(size, size);
-    tank(c, { fire: 0, walk: true }, tick, true);
-    c.restore();
+  const r = game.rescue;
+  if (!r.freed && Math.abs(r.z - p.z) < 32) {
+    v.model(r.x, 0, r.z, Math.PI);
+    soldier(v, { weapon: 'pistol' }, tick);
+    for (const s of [-1,1]) {
+      b(.84 * s, 1, -.67, .1, 2, .11, gold);
+      b(.84 * s, 1, .67, .1, 2, .11, gold);
+    }
+    b(0, .1, 0, 1.8, .2, 1.8, gold);
   }
-  if (e.fire < 24 && tick % 10 < 6) label(c, '!', -2, -e.h - 12, '#ff371a');
-  if (e.flash) disc(c, 0, 0, Math.floor(e.h * .7), '#fff5b5bd');
-}
-
-export function rocket(c) {
-  box(c, -7, -2, 12, 5, ink);
-  box(c, -7, -3, 3, 7, '#ff472a');
-  box(c, -4, -1, 8, 3, cream);
-  box(c, 3, -1, 3, 3, '#ff572a');
-  box(c, 6, 0, 2, 1, gold);
-}
-
-const plasma = [
-  '...xxxxx...',
-  '..xxmmmxx..',
-  '.xxmmmmmxx.',
-  'xxmmpppmmxx',
-  'xmmpwwwpmmx',
-  'xmmpwwwpmmx',
-  'xmmpwwwpmmx',
-  'xxmmpppmmxx',
-  '.xxmmmmmxx.',
-  '..xxmmmxx..',
-  '...xxxxx...',
-];
-
-export function incoming(c, x, y) {
-  stamp(c, Math.round(x) - 5, Math.round(y) - 5, plasma);
-}
-
-export function shot(c, s) {
-  c.rotate(s.angle);
-  if (s.type === 'rocket') {
-    box(c, -14, -2, 8, 5, '#ff6e17');
-    box(c, -11, -1, 5, 3, '#fff382');
-    rocket(c);
-  } else {
-    const r = s.type === 'shell' ? 3 : 1;
-    box(c, -11, -r, 13, 2 * r + 1, '#ff731d');
-    box(c, -7, -r, 10, 2 * r + 1, gold);
-    box(c, -6, 1 - r, 9, 2 * r - 1, '#fffac0');
+  if (p.hp) {
+    shadow(p.x, p.z, p.ride ? 3 : 1.12);
+    v.model(p.x, p.y, p.z, p.yaw);
+    if (p.ride) tank(v, p);
+    else soldier(v, p, tick);
   }
-}
-
-export function effect(c, f) {
-  if (f.type === 'spark') box(c, f.x, f.y, 3, 2, f.life < 5 ? '#ff5217' : '#fff05b');
-  if (f.type === 'smoke') disc(c, f.x, f.y, Math.floor(f.life / 3), '#fff5d6bf');
-  if (f.type === 'blast' && f.life <= 13) {
-    const r = Math.ceil(Math.sin(Math.PI * f.life / 14) * 13);
-    disc(c, f.x, f.y, r + 1, f.life > 5 ? '#c43618' : '#473352b0');
-    disc(c, f.x, f.y, r, f.life > 5 ? '#ff6612' : '#74617599');
-    if (f.life > 4) disc(c, f.x + 1, f.y - 1, r - 2, '#ffbc20');
-    if (f.life > 6) disc(c, f.x, f.y, r - 4, '#fffab1');
+  v.reset();
+  for (const s of game.shots) {
+    if (s.type === 'enemy') continue;
+    const size = s.type === 'C' ? .24 : s.type === 'shell' ? .32 : .11;
+    b(s.x, s.y, s.z, size, size, .45, s.type === 'C' ? hot : '#ffed61');
+  }
+  for (const f of game.effects) {
+    const size = f.r * Math.min(1, f.life / 7);
+    b(f.x, f.y, f.z, size, size, size, f.smoke ? cream : f.life > 12 ? gold : hot);
   }
 }

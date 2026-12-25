@@ -1,5 +1,5 @@
-import { W, H, floor } from './game.mjs';
-import { box, disc, line, poly, label, ink, gold, cream } from './pixels.mjs';
+import { W, H } from './game.mjs';
+import { box, disc, line, gold } from './pixels.mjs';
 
 const palettes = [
   { sky: ['#1789cf', '#4ed7f2', '#fff6c0'], cloud: ['#a2e7f2', '#dbf9ef', '#fffde5'],
@@ -124,180 +124,6 @@ function horizon(c, p, rand, stage) {
   box(c, 0, 162, 768, 2, p.sea[2]);
 }
 
-function crane(c, x, y, p) {
-  const [dark, shadow, mid, light] = p.steel;
-  for (const dir of [-1, 1]) {
-    line(c, x, y, x + dir * 27, 163, dark, 8);
-    line(c, x, y, x + dir * 27, 163, mid, 5);
-    line(c, x, y, x + dir * 27, 163, light, 1);
-    line(c, x + 4, y - 30, x + (dir === 1 ? 42 : -94), y, dark);
-    line(c, x + 4, y - 30, x + (dir === 1 ? 34 : -64), y, dark);
-  }
-  box(c, x, y - 31, 8, 41, shadow);
-  box(c, x, y - 31, 4, 41, mid);
-  box(c, x - 2, y - 33, 12, 4, mid);
-  box(c, x - 98, y + 6, 151, 4, dark);
-  box(c, x - 98, y + 5, 151, 2, mid);
-  box(c, x - 98, y - 2, 151, 3, mid);
-  box(c, x - 98, y - 3, 151, 1, light);
-  for (let j = -98; j < 50; j += 10) {
-    line(c, x + j, y, x + j + 5, y + 5, shadow, 2);
-    line(c, x + j + 5, y + 5, x + j + 10, y, mid, 2);
-  }
-  box(c, x - 14, y + 8, 34, 16, shadow);
-  box(c, x - 13, y + 8, 16, 14, mid);
-  box(c, x - 11, y + 10, 12, 6, dark);
-  box(c, x - 7, y + 10, 1, 6, light);
-  box(c, x - 20, y + 23, 45, 3, dark);
-  box(c, x + 32, y + 7, 23, 14, shadow);
-  box(c, x + 32, y + 7, 18, 11, mid);
-  for (const offset of [-71, -63]) box(c, x + offset, y + 9, 1, 27, dark);
-  box(c, x - 73, y + 34, 13, 5, dark);
-  box(c, x - 72, y + 34, 10, 3, mid);
-  line(c, x - 67, y + 39, x - 67, y + 45, dark, 2);
-  box(c, x - 67, y + 44, 6, 2, dark);
-  box(c, x - 63, y + 42, 2, 3, dark);
-}
-
-function ship(c, x, y, p) {
-  const dark = p.rock[0];
-  box(c, x + 20, y - 41, 2, 32, dark);
-  box(c, x + 14, y - 36, 14, 1, dark);
-  box(c, x + 11, y - 27, 21, 20, '#ffe2ae');
-  box(c, x + 7, y - 29, 26, 6, dark);
-  for (let j = 10; j < 30; j += 5) box(c, x + j, y - 28, 3, 2, '#a7f5fc');
-  for (let i = 0; i < 7; i++) {
-    const tx = x + 36 + i % 4 * 19, ty = y - 20 - Math.floor(i / 4) * 10;
-    box(c, tx, ty, 18, 10, [p.steel[2], p.rock[2], p.steel[1]][i % 3]);
-    box(c, tx, ty, 18, 1, '#ffd285');
-    for (let k = 2; k < 17; k += 3) box(c, tx + k, ty + 2, 1, 8, '#10183855');
-  }
-  poly(c, dark, x, y - 14, x + 91, y - 14, x + 98, y - 18, x + 133, y - 18, x + 120, y, x + 9, y);
-  box(c, x + 8, y - 5, 115, 4, p.steel[2]);
-  box(c, x + 105, y - 15, 10, 2, cream);
-  for (let k = 14; k < 88; k += 7) box(c, x + k, y - 12, 3, 2, p.sea[2]);
-}
-
-function palm(c, x, y, dir, p, rand) {
-  const colors = p.leaves;
-  for (let i = 0; i < floor - y; i += 4) {
-    const bx = x - dir * Math.floor(i * .46 - Math.sin(i / 22) * 5);
-    box(c, bx - 5, y + i, 11, 7, ink);
-    box(c, bx - 3, y + i, 7, 4, '#814341');
-    box(c, bx - 3, y + i, 3, 3, '#d48548');
-  }
-  for (const [dx, dy] of [[-57,19],[43,41],[-30,57],[12,48],[-60,-13],[74,15],[51,-22],[-15,-31]]) {
-    for (let j = 0; j < 32; j++) {
-      const t = j / 32;
-      const px = x + dx * t, py = y + dy * t - Math.sin(t * Math.PI) * 19;
-      const len = Math.floor(Math.sin(t * Math.PI) * 12) + rand(7);
-      const dark = dy > 30 ? 0 : 1;
-      line(c, px, py, px + dx * .14, py + len, ink, 3);
-      line(c, px, py, px + dx * .14, py + len - 3, colors[dark], 3);
-      line(c, px, py, px + dx * .09, py + len * .5, colors[dark + 1], 2);
-      box(c, px, py, 3, 1, colors[dark + 2]);
-    }
-  }
-}
-
-function crate(c, x, y) {
-  box(c, x, y, 31, 31, ink);
-  box(c, x + 2, y + 2, 27, 27, '#9f5533');
-  for (let i = 0; i < 4; i++) box(c, x + 4 + i * 6, y + 4, 5, 22, '#c47a41');
-  for (const i of [2, 25]) {
-    box(c, x + 2, y + i, 27, 4, '#e49b4e');
-    box(c, x + 2, y + i, 27, 1, '#ffe080');
-    box(c, x + i, y + 2, 3, 27, '#723c34');
-  }
-  line(c, x + 5, y + 22, x + 22, y + 5, '#934c2a', 4);
-  line(c, x + 5, y + 20, x + 20, y + 5, '#f7b15c', 3);
-  for (const i of [2, 24]) for (const j of [2, 24]) {
-    box(c, x + i, y + j, 5, 5, '#405066');
-    box(c, x + i + 1, y + j + 1, 2, 2, '#afc5bc');
-  }
-}
-
-export function platform(c, x, y, w) {
-  box(c, x, y, w, 9, ink);
-  box(c, x + 1, y, w - 2, 2, '#f3c677');
-  box(c, x + 2, y + 2, w - 4, 4, '#5e5962');
-  for (let i = 4; i < w - 6; i += 9) line(c, x + i, y + 5, x + i + 3, y + 2, '#ef8937', 2);
-  for (const i of [4, w - 12]) {
-    box(c, x + i, y + 6, 8, 6, ink);
-    box(c, x + i + 1, y + 6, 5, 3, '#7493a2');
-  }
-}
-
-function deck(c, p, rand, stage) {
-  for (let x = 0; x < 768; x += 32) {
-    if (x % 256 < 132) {
-      box(c, x, 188, 32, 2, '#213853');
-      box(c, x, 188, 32, 1, '#9cbbc4');
-      box(c, x, 196, 32, 1, '#214059');
-      box(c, x + 2, 186, 3, 20, '#1c3049');
-      box(c, x + 2, 186, 1, 20, '#93bac0');
-    }
-  }
-  if (!stage) {
-    palm(c, 21, 89, 1, p, rand);
-    palm(c, 489, 104, -1, p, rand);
-    palm(c, 654, 125, 1, p, rand);
-  } else {
-    for (const x of [16, 470, 648]) {
-      box(c, x, 76, 5, 127, ink);
-      box(c, x - 3, 71, 11, 9, p.rock[1]);
-      box(c, x - 4, 84, 13, 3, p.rock[2]);
-      box(c, x - 2, 72, 9, 4, '#ffcf66');
-      line(c, x + 2, 80, x + 23, 103, ink, 2);
-      box(c, x + 19, 103, 10, 5, ink);
-      box(c, x + 20, 108, 8, 2, cream);
-    }
-  }
-  for (const x of [7, 404, 435, 611]) crate(c, x, 175);
-  crate(c, 435, 145);
-  for (const x of [0, 156, 380, 478, 598, 738]) {
-    for (let i = 0; i < 36; i++) {
-      const bx = x + rand(45);
-      const by = 207 - rand(17);
-      line(c, bx, 206, bx + rand(15) - 8, by, p.leaves[rand(3)], 3);
-      box(c, bx, by, 2, 2, p.leaves[rand(4)]);
-    }
-  }
-  box(c, 0, 205, 768, 43, ink);
-  for (let x = 0; x < 768; x += 64) {
-    box(c, x, 205, 63, 4, '#e6b879');
-    box(c, x, 205, 63, 1, '#fff3b3');
-    box(c, x + 1, 209, 62, 3, '#975439');
-    box(c, x, 213, 63, 8, '#35435a');
-    box(c, x, 213, 63, 1, '#7b8488');
-    for (let k = 0; k < 6; k++) box(c, x + rand(60), 206 + rand(3), 4, 1, '#b8764e');
-    for (let k = 0; k < 4; k++) {
-      box(c, x + k * 16, 215, 3, 3, '#16243b');
-      box(c, x + k * 16, 215, 2, 1, '#9ca7a5');
-    }
-    for (let j = 0; j < 2; j++) {
-      box(c, x, 225 + j * 10, 64, 8, '#273651');
-      box(c, x, 226 + j * 10, 64, 2, '#47627a');
-      box(c, x, 230 + j * 10, 64, 3, '#182740');
-    }
-    line(c, x + 22, 223, x + 3, 243, ink, 7);
-    line(c, x + 21, 223, x + 2, 242, '#394a61', 3);
-    box(c, x, 221, 10, 27, '#182036');
-    box(c, x + 1, 222, 5, 26, '#3a4c65');
-    if (x % 128) {
-      box(c, x + 13, 213, 34, 8, ink);
-      for (let j = 0; j < 4; j++) line(c, x + 14 + j * 8, 218, x + 18 + j * 8, 214, '#f5a83f', 3);
-    } else {
-      for (let i = 0; i < 15; i++) {
-        const tx = x + rand(26), len = rand(22);
-        box(c, tx, 213, 2, len, p.leaves[0]);
-        box(c, tx, 213, 2, len / 2, p.leaves[1]);
-        box(c, tx - 1, 212, 3, 3, p.leaves[2]);
-      }
-    }
-  }
-}
-
 export function scenery(index) {
   let seed = 8352;
   const rand = n => {
@@ -305,47 +131,92 @@ export function scenery(index) {
     return Math.floor(seed / 2147483647 * n);
   };
   const p = palettes[index];
-  const backdrop = layer(W, c => sky(c, p, index, rand));
-  const mist = layer(768, c => clouds(c, p, rand));
-  const coast = layer(768, c => horizon(c, p, rand, index));
-  const port = layer(768, c => {
-    for (const x of [397, 680]) crane(c, x, x === 397 ? 78 : 94, p);
-    ship(c, 204, 171, p);
-    ship(c, 516, 173, p);
+  const backdrop = layer(768, c => {
+    sky(c, p, index, rand);
+    clouds(c, p, rand);
+    horizon(c, p, rand, index);
   });
-  const pier = layer(768, c => deck(c, p, rand, index));
+  return (c, v) => {
+    c.drawImage(backdrop, 45 + Math.round(v.x * 3), 0, W, 162, 0, 0, W, v.horizon + 1);
+  };
+}
 
-  return (c, camera, tick) => {
-    function repeat(image, speed, shift = 0) {
-      const x = Math.floor(camera * speed + shift) % image.width;
-      c.drawImage(image, -x, 0);
-      if (x + W > image.width) c.drawImage(image, image.width - x, 0);
+function palm(v, x, z, s) {
+  v.model(x, 0, z);
+  for (let j = 0; j < 9; j++) v.box(-s * j * .12, j * .65, 0, .52, .71, .49, j % 2 ? '#995336' : '#c88b41');
+  for (let i = 0; i < 7; i++) {
+    v.model(x - s, 5.6, z, i * .91);
+    for (let j = 0; j < 6; j++) {
+      const y = j * (.42 + i % 3 * .12) - .13 * j * j;
+      v.box(0, y, j * .53, 1.35 - .17 * j, .48, .82, ['#12765b','#169951','#6fca4e'][i % 3]);
     }
-    c.drawImage(backdrop, 0, 0);
-    repeat(mist, .11, tick * .026);
-    repeat(coast, .24);
-    repeat(port, .53);
-    for (let i = 0; i < 83; i++) {
-      const x = (i * 113 + tick * .26) % W;
-      box(c, x, 172 + i * 17 % 32, 4 + i % 8, 1, i % 2 ? p.sea[2] : '#ffffff88');
-    }
-    for (let i = 0; i < 5; i++) {
-      const x = (222 + i * 19 + tick * .22) % (W + 10);
-      const y = 54 + i * 13 % 24;
-      const dy = Math.round(Math.sin(tick * .12 + i) * 2);
-      for (const d of [-1, 1]) line(c, x, y, x + d * 4, y - dy, ink);
-    }
-    repeat(pier, 1);
-    if (index === 0 && camera < 200) {
-      box(c, 137 - camera, 166, 4, 39, ink);
-      box(c, 120 - camera, 161, 38, 17, ink);
-      box(c, 122 - camera, 163, 34, 13, '#d94a2b');
-      label(c, 'GO', 126 - camera, 166, cream);
-      for (let i = 0; i < 2; i++) {
-        const x = 141 + i * 6 - camera;
-        line(c, x, 166, x + 3, 169, gold, 2);
-        line(c, x + 3, 169, x, 172, gold, 2);
+  }
+  v.reset();
+}
+
+export function level(v, game) {
+  const b = v.box.bind(v);
+  const p = game.p;
+  v.reset();
+  const index = game.index;
+  const metal = index === 2 ? '#463779' : '#364263';
+  for (let z = Math.floor((p.z - 5) / 6) * 6; z < p.z + 54; z += 6) {
+    for (const s of [-1, 1]) {
+      const i = Math.abs(z / 6 + s * 3);
+      const x = 7.85 * s;
+      b(x, .38, z, .32, .74, 6, metal);
+      b(x, .78, z, .4, .12, 6, '#bbc5c4');
+      b(x, .59, z, .52, 1.21, .55, '#27324b');
+      b(x, 1.14, z, .53, .19, .55, index === 2 ? '#66faff' : '#ffb331');
+      if (i % 4 === 0) {
+        for (let j = 0; j < 1 + i % 3; j++) {
+          const paint = ['#da5631', '#2b86ab', '#dc9332'][(i + j) % 3];
+          b(s * 10, 1.36 + 2.72 * j, z, 3.7, 2.7, 5.8, paint);
+          for (let k = -2; k <= 2; k++) {
+            b(s * 8.12, 1.36 + 2.72 * j, z + k, .2, 2.58, .22, paint);
+          }
+          for (let k = -1; k <= 1; k++) b(s * 10 + k, 1.36 + 2.72 * j, z - 2.94, .09, 2.6, .1, metal);
+        }
+      }
+      if (index === 0 && i % 4 === 1) palm(v, s * 9, z, s);
+      if (i % 6 === 2) {
+        const crane = index === 2 ? '#805bb2' : '#de5830';
+        b(s * 12, 5, z, .85, 12, 1, crane);
+        b(s * 10, 8, z, 11, .84, 1.5, crane);
+        b(s * 12, 7, z, 3, 1.8, 2.3, metal);
+        b(s * 12, 7.3, z - 1.17, 2.4, .63, .12, '#8cdbef');
+        for (let j = 0; j < 7; j++) b(s * (5 + j), 8.5 + j * .35, z, 1.15, .28, .21, metal);
+        b(s * 5, 6.8, z, .08, 2.4, .08, metal);
+        b(s * 5, 5.6, z, .48, .45, .48, '#ffb238');
+      }
+      if (index === 1 && i % 3 === 0) {
+        b(s * 14, 5, z, 2, 13, 2, metal);
+        for (let j = 0; j < 4; j++) b(s * 14, 7 + j, z, 2.2, .5, 2.2, '#ff7524');
+      }
+      if (index === 2) {
+        b(s * 15, 3, z, 4, 8 + i % 5, 5, '#29204e');
+        b(s * 12.9, 4, z, .12, .28, 4, i % 2 ? '#ff57b5' : '#4afffb');
       }
     }
-  };
+  }
+  for (const crate of game.cover) {
+    if (Math.abs(crate.z - p.z) > 36 || crate.z < p.z - 2.5) continue;
+    v.model(crate.x, 0, crate.z);
+    b(0, .8, 0, 1.6, 1.6, 1.6, '#af6234');
+    for (const s of [-1, 1]) {
+      b(s * .66, .8, 0, .21, 1.66, 1.66, '#f3ac51');
+      b(0, .8 + s * .66, 0, 1.69, .19, 1.69, '#f3ac51');
+      for (const t of [-1,1]) b(s * .65, .8 + t * .65, -.84, .27, .27, .12, metal);
+    }
+    if (crate.drop) b(0, .82, -.835, .98, .98, .1, '#182840');
+  }
+  v.reset();
+  for (const item of game.items) {
+    if (item.z < p.z - 3 || item.z > p.z + 36) continue;
+    const y = .84 + Math.sin(game.tick * .08) * .12;
+    const color = item.type === 'H' ? '#ffbd30' : item.type === 'C' ? '#6ef2ff' : '#5bef7a';
+    b(item.x, .04, item.z, 1.25, .07, 1.25, color);
+    b(item.x, y, item.z, 1.15, 1.15, .89, color);
+    b(item.x, y, item.z - .46, .93, .93, .06, '#132138');
+  }
 }

@@ -1,43 +1,21 @@
-export const W = 480, H = 248, floor = 207;
+export const W = 480, H = 248;
 export const stages = [
-  {
-    name: 'Breaker Bay', boss: 'Barracuda', length: 2510,
-    platforms: [[294, 156, 86], [569, 160, 92], [740, 124, 84], [1150, 154, 135], [1640, 158, 93], [1790, 129, 100]],
-    enemies: {
-      sentry: [363, 525, 830, 970, 1270, 1480, 1880, 2020],
-      drone: [314, 746, 1090, 1440, 1690, 1950],
-      brute: [692, 1370, 1800],
-    },
-    tanks: [1040], aid: [805, 1980], rockets: [440, 1220, 1860, 2140], ambushes: [1120],
-  },
-  {
-    name: 'Ember Works', boss: 'Ironclad', length: 2870,
-    platforms: [[245, 158, 104], [430, 125, 94], [800, 155, 120], [1040, 137, 135], [1420, 158, 109], [1840, 156, 127], [2030, 115, 107], [2450, 155, 76]],
-    enemies: {
-      sentry: [343, 490, 580, 855, 990, 1330, 1560, 1740, 1920, 2020, 2400],
-      drone: [262, 630, 880, 1200, 1290, 1520, 1810, 2210, 2290],
-      brute: [730, 1400, 1670, 2080, 2370],
-    },
-    tanks: [605, 1890], aid: [840, 1610, 2420], rockets: [370, 910, 1480, 2120, 2500], ambushes: [650, 1930],
-  },
-  {
-    name: 'Midnight Spire', boss: 'Leviathan', length: 3210,
-    platforms: [[280, 156, 96], [552, 150, 134], [720, 111, 98], [1010, 155, 84], [1200, 135, 119], [1600, 152, 110], [1790, 118, 112], [2100, 150, 126], [2520, 155, 188], [2850, 152, 86]],
-    enemies: {
-      sentry: [306, 470, 675, 810, 910, 1130, 1380, 1700, 1910, 2100, 2280, 2430, 2610, 2730],
-      drone: [369, 548, 840, 1080, 1270, 1320, 1560, 1750, 1890, 2080, 2260, 2490, 2550, 2700],
-      brute: [593, 990, 1190, 1490, 1820, 2160, 2420, 2680],
-    },
-    tanks: [390, 1580, 2770], aid: [728, 1410, 2340, 2800], rockets: [230, 680, 1010, 1550, 1950, 2360, 2750], ambushes: [760, 1850],
-  },
+  { name: 'Breaker Bay', boss: 'Barracuda', length: 136, rescue: [5.7, 36], gates: [64], tanks: [49] },
+  { name: 'Ember Works', boss: 'Ironclad', length: 168, rescue: [-5.7, 81], gates: [47, 104], tanks: [35, 119] },
+  { name: 'Midnight Spire', boss: 'Leviathan', length: 196, rescue: [5.7, 126], gates: [60, 146], tanks: [43, 137] },
 ];
-
-const clamp = (n, a, b) => Math.max(a, Math.min(n, b));
-const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-const aim = (a, b) => Math.atan2(b.y - a.y, b.x - a.x);
-const kinds = {
-  sentry: [4, 10, 14], drone: [3, 14, 10], brute: [13, 18, 17],
-  boss: [145, 40, 26],
+export const weapons = {
+  pistol: { name: 'Pistol', rate: 14, damage: 2 },
+  H: { name: 'Heavy MG', ammo: 200, rate: 4, damage: 2 },
+  C: { name: 'Chaser', ammo: 40, rate: 16, damage: 9 },
+  tank: { name: 'Vulcan', rate: 4, damage: 3 },
+  shell: { damage: 26 }, grenade: { damage: 15 },
+};
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(v, hi));
+export const range = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z, a.y - b.y);
+const enemyStats = {
+  sentry: [6, .66, .83], drone: [7, .82, 3.3], brute: [20, 1.1, 1.1], boss: [235, 2.35, 3.6],
 };
 
 export class Game {
@@ -51,33 +29,53 @@ export class Game {
     this.stage = stages[index];
     this.entryScore = this.score = score;
     this.mode = 'ready';
-    this.tick = this.camera = this.shake = this.delay = 0;
-    this.ambushes = [...this.stage.ambushes];
-    this.lock = 0;
-    this.notice = null;
-    this.p = { x: 74, y: floor, vy: 0, dir: 1, hp: 6, missiles: 10,
-      immune: 0, fire: 0, reload: 0, grounded: true, ride: null, heavy: false };
+    this.tick = this.shake = this.delay = this.lock = 0;
+    this.gates = [...this.stage.gates];
+    this.notice = this.target = null;
+    this.p = { x: 0, y: 0, z: 0, vy: 0, yaw: 0, hp: 6, grenades: 8, weapon: 'pistol', ammo: 0,
+      immune: 0, fire: 0, reload: 0, grounded: true, ride: null };
     this.shots = [];
     this.effects = [];
-    this.tanks = this.stage.tanks.map(x => ({ x, armor: 6 }));
-    this.items = ['aid', 'rockets'].flatMap(type => this.stage[type].map(x => ({ x, type })));
-    this.items.push({ x: index === 2 ? 177 : 219, type: 'heavy' });
+    this.hazards = [];
+    this.tanks = this.stage.tanks.map(z => ({ x: 0, z, armor: 8, shells: 12 }));
+    this.rescue = { x: this.stage.rescue[0], z: this.stage.rescue[1], freed: false };
+    this.items = [];
+    this.cover = [];
     this.enemies = [];
-    for (const [type, positions] of Object.entries(this.stage.enemies)) {
-      for (const x of positions) this.spawn(type, x);
+    this.crate(0, 6, 'H');
+    this.spawn('sentry', -3, 12);
+    this.spawn('sentry', 4, 16);
+    this.spawn('drone', 1, 21);
+    const end = this.stage.length;
+    for (let z = 23, i = 0; z < end - 22; z += 12, i++) {
+      const side = i % 2 ? -1 : 1;
+      this.crate(side * 3.6, z - 3);
+      if (i % 3 === 0) this.crate(side * 5.4, z - 3);
+      this.spawn(i % 3 === 2 ? 'brute' : 'sentry', -side * 3, z + 4);
+      this.spawn(i % 2 ? 'drone' : 'sentry', side * 4, z + 7);
+      if (index && i % 2 === 0) this.spawn('drone', 0, z + 9);
+      if (index === 2) this.spawn('brute', -side * 5, z + 10);
     }
-    this.boss = this.spawn('boss', this.stage.length - 76);
+    for (const z of [24, 41, end - 18]) this.items.push({ type: 'C', x: 0, z });
+    for (const z of [32, end - 30]) this.items.push({ type: 'aid', x: -2.4, z });
+    this.items.push({ type: 'H', x: 3, z: end - 18 });
+    this.boss = this.spawn('boss', 0, end);
+    this.boss.turret = true;
   }
 
-  spawn(type, x) {
-    const [hp, w, h] = kinds[type];
-    const flying = type === 'drone' || (type === 'boss' && this.index !== 1);
-    const y = flying ? 106 + x % 36 : floor - h;
-    const max = type === 'boss' ? hp + this.index * 50 : hp;
-    const enemy = { x, y, type, w, h, hp: max, max, flying, home: x, altitude: y,
-      fire: 65 + x % 49, flash: 0, age: 0 };
-    this.enemies.push(enemy);
-    return enemy;
+  crate(x, z, drop) {
+    this.cover.push({ x, y: .8, z, hp: drop ? 4 : 8, r: .83, drop, type: 'crate' });
+  }
+
+  spawn(type, x, z) {
+    const [hp, r, height] = enemyStats[type];
+    const boss = type === 'boss';
+    const y = boss && this.index === 1 ? 1.6 : height;
+    const max = boss ? hp + this.index * 70 : hp;
+    const e = { x, y, z, type, r, hp: max, max, home: x, altitude: y, fire: 60 + Math.floor(z % 35),
+      flash: 0, age: 0, yaw: Math.PI };
+    this.enemies.push(e);
+    return e;
   }
 
   start() {
@@ -94,164 +92,173 @@ export class Game {
   }
 
   get nearby() {
-    return this.tanks.find(t => t !== this.p.ride && t.armor > 0 && Math.abs(this.p.x - t.x) < 40 && this.p.y > floor - 38);
+    return this.tanks.find(t => t !== this.p.ride && t.armor && range(t, this.p) < 2.5);
   }
 
-  burst(x, y, power = 1) {
-    this.shake = Math.max(this.shake, 3 * power);
+  announce(text, life = 95) {
+    this.notice = { text, life };
+  }
+
+  burst(at, power = 1) {
+    this.shake = Math.max(this.shake, 2 * power);
     this.sound('boom');
-    for (let i = 0; i < 4 * power; i++) {
-      this.effects.push({ x: x + (Math.random() - .5) * 24 * power,
-        y: y + (Math.random() - .5) * 18 * power, vx: 0, vy: -.4,
-        type: 'blast', life: 12 + i * 2 });
-    }
-    for (let i = 0; i < power * 10; i++) this.spark(x, y, 'spark');
+    for (let i = 0; i < 10 * power; i++) this.effects.push({
+      x: at.x, y: at.y, z: at.z, life: 9 + Math.random() * 14, r: power * (.12 + Math.random() * .3),
+      vx: (Math.random() - .5) * .19, vy: Math.random() * .17, vz: (Math.random() - .5) * .19,
+    });
   }
 
-  spark(x, y, type) {
-    this.effects.push({ x, y, type, life: 6 + Math.random() * 9,
-      vx: (Math.random() - .5) * 5, vy: Math.random() * -3 });
+  board() {
+    const p = this.p;
+    if (!p.grounded) return this.announce(p.ride ? 'LAND TO EXIT' : 'LAND TO BOARD', 50);
+    const next = this.nearby;
+    if (p.ride) Object.assign(p.ride, { x: p.x, z: p.z });
+    if (next) {
+      p.ride = next;
+      p.immune = 40;
+      this.announce('TANK / K CANNON');
+    } else if (p.ride) {
+      p.ride = null;
+      p.vy = .16;
+      p.grounded = false;
+      this.announce('DISEMBARKED');
+    } else return;
+    this.sound('load');
+  }
+
+  collect(item) {
+    const p = this.p;
+    if (range(item, p) > 1.32 || p.y > 1.3) return false;
+    if (item.type === 'aid') {
+      if (p.hp === 6) return false;
+      this.announce('HEALTH +' + Math.min(3, 6 - p.hp));
+      p.hp = Math.min(6, p.hp + 3);
+    } else {
+      if (p.ride) return false;
+      const same = item.type === p.weapon;
+      const { ammo } = weapons[item.type];
+      if (same && p.ammo >= ammo * 2) return false;
+      const add = same ? Math.min(ammo, ammo * 2 - p.ammo) : ammo;
+      p.ammo = (same ? p.ammo : 0) + add;
+      p.weapon = item.type;
+      this.announce((item.type === 'H' ? 'HEAVY MG' : 'ENEMY CHASER') + ' +' + add);
+      p.fire = 0;
+    }
+    this.sound('load');
+    return true;
   }
 
   move(keys, pressed) {
     const p = this.p;
-    if (pressed.has('ride')) {
-      if (p.ride && !p.grounded) {
-        this.notice = { text: 'LAND TO EXIT', life: 60 };
-      } else if (this.nearby) {
-        if (p.ride) p.ride.x = p.x;
-        p.ride = this.nearby;
-        p.immune = 50;
-        this.sound('load');
-      } else if (p.ride) {
-        p.ride.x = p.x;
-        p.ride = null;
-        p.vy = -5;
-        p.grounded = false;
-        this.sound('load');
-      }
-    }
-    const dx = Number(keys.has('right')) - Number(keys.has('left'));
-    p.walk = dx !== 0;
-    if (dx) p.dir = dx;
-    const right = this.lock ? this.camera + W - 76 : this.stage.length - 16;
-    p.x = clamp(p.x + dx * (p.ride ? 2 : 2.25), this.camera + 16, right);
-    if (!this.lock) this.camera = clamp(p.x - 148, this.camera, Math.min(this.camera + 5, this.stage.length - W));
-    if (pressed.has('jump') && p.grounded) {
-      p.vy = p.ride ? -5.6 : -7.2;
-      p.grounded = false;
-      this.sound('jump');
-    }
-    let top = floor;
-    if (!p.ride) {
-      for (const [x, y, width] of this.stage.platforms) {
-        if (p.x >= x && p.x <= x + width && p.y <= y) top = Math.min(y, top);
-      }
-    }
-    p.vy += .35;
-    p.y = Math.min(p.y + p.vy, top);
-    p.grounded = p.y === top;
-    if (p.grounded) p.vy = 0;
     if (p.immune) p.immune--;
     if (p.fire) p.fire--;
     if (p.reload) p.reload--;
-    p.up = keys.has('up');
-    const reach = p.ride ? 35 : p.heavy ? 21 : 13;
-    const muzzle = { x: p.x + (p.up ? 3 : reach) * p.dir,
-      y: p.y - (p.up ? 28 : p.ride ? 24 : 16) };
-    if (keys.has('fire') && !p.fire) {
-      let angle = p.up ? -Math.PI / 2 : p.dir === 1 ? 0 : Math.PI;
-      if (!p.up) {
-        const target = this.closest(muzzle, e => (e.x - muzzle.x) * p.dir > -e.w &&
-          Math.abs(e.y - muzzle.y) < e.h + 4 + Math.abs(e.x - muzzle.x) * (p.ride ? .55 : .26));
-        if (target && Math.abs(target.y - muzzle.y) > target.h - 3) angle = aim(muzzle, target);
+    if (pressed.has('ride')) this.board();
+    const dx = Number(keys.has('right')) - Number(keys.has('left'));
+    const dz = Number(keys.has('up')) - Number(keys.has('down'));
+    const speed = (p.ride ? .118 : .103) / Math.max(1, Math.hypot(dx, dz));
+    p.walk = dx !== 0 || dz !== 0;
+    if (pressed.has('jump') && p.grounded) {
+      p.vy = p.ride ? .155 : .224;
+      this.sound('jump');
+    }
+    p.vy -= .011;
+    p.y = Math.max(0, p.y + p.vy);
+    p.grounded = p.y === 0;
+    if (p.grounded) p.vy = 0;
+    const limit = this.lock ? this.gates[0] : this.stage.length - 4;
+    const fits = (x, z) => {
+      if (p.y > 1.55) return true;
+      for (const crate of this.cover) {
+        if (crate.hp <= 0 || Math.abs(x - crate.x) > 1.25 || Math.abs(z - crate.z) > 1.25) continue;
+        if (!p.ride) return false;
+        this.damage(crate, 50);
       }
-      this.shoot(muzzle, angle, p.ride ? 'shell' : p.heavy ? 'mg' : 'pistol', 8);
-      p.fire = p.ride ? 17 : p.heavy ? 5 : 15;
-      this.sound(p.ride ? 'cannon' : p.heavy ? 'gun' : 'pistol');
+      return true;
+    };
+    const x = clamp(p.x + dx * speed, -6.9, 6.9);
+    const z = clamp(p.z + dz * speed, 0, limit);
+    if (fits(x, p.z)) p.x = x;
+    if (fits(p.x, z)) p.z = z;
+    if (!this.rescue.freed && range(p, this.rescue) < 1.9) {
+      this.rescue.freed = true;
+      this.score += 2000;
+      this.items.push({ type: 'H', x: this.rescue.x * .5, z: this.rescue.z + 2 });
+      this.announce('GUNNER SAVED / BOSS SUPPORT', 150);
+      this.sound('clear');
     }
-    if (keys.has('rocket') && !p.reload && p.missiles) {
-      this.shoot({ x: p.x, y: p.y - 23 }, -Math.PI / 2 + p.dir * .55, 'rocket', 5);
-      p.reload = 22;
-      p.missiles--;
-      this.sound('rocket');
-    }
-    this.items = this.items.filter(item => {
-      if (Math.abs(item.x - p.x) > 20 || p.y < floor - 36) return true;
-      let text;
-      if (item.type === 'heavy') {
-        p.heavy = true;
-        p.fire = 0;
-        text = 'HEAVY MACHINE GUN';
-      } else if (item.type === 'aid') {
-        if (p.hp === 6) return true;
-        text = 'HEALTH +' + Math.min(3, 6 - p.hp);
-        p.hp = Math.min(6, p.hp + 3);
-      } else {
-        if (p.missiles === 30) return true;
-        text = 'ENEMY CHASER +' + Math.min(4, 30 - p.missiles);
-        p.missiles = Math.min(30, p.missiles + 4);
-      }
-      this.notice = { text, life: 100 };
-      this.sound('load');
-      return false;
-    });
-  }
-
-  ambush() {
-    if (this.p.x >= this.ambushes[0]) {
-      this.ambushes.shift();
-      this.lock = 540 + 90 * this.index;
-      this.sound('alert');
-    }
-    if (!this.lock) return;
-    if (this.lock % 90 === 0) {
-      const left = this.lock % 180 === 0;
-      const side = this.camera + (left ? 8 : W - 8);
-      const unit = this.spawn('sentry', side);
-      unit.fire = 42;
-      const drone = this.spawn('drone', this.camera + (left ? W - 58 : 58));
-      drone.fire = 40;
-      if (this.index > 0 && !left) this.spawn('brute', this.camera + 24);
-    }
-    if (--this.lock === 0) {
-      this.score += 1000;
-      this.sound('load');
-    }
+    this.items = this.items.filter(item => !this.collect(item));
   }
 
   vulnerable(e) {
     return e.hp > 0 && (e !== this.boss || e.age > 0);
   }
 
-  closest(from, accept) {
-    let best = null;
-    for (const e of this.enemies) {
-      if (!this.vulnerable(e) || e.x < this.camera - e.w || e.x > this.camera + W + e.w || !accept(e)) continue;
-      if (!best || distance(e, from) < distance(best, from)) best = e;
+  closest(from, includeCrates = false) {
+    let best = null, bestCost = 28;
+    const consider = e => {
+      if (!this.vulnerable(e)) return;
+      const cost = distance(from, e) + Math.max(0, from.z - e.z) * 1.6;
+      if (cost < bestCost) {
+        best = e;
+        bestCost = cost;
+      }
+    };
+    for (const e of this.enemies) consider(e);
+    if (includeCrates) {
+      for (const c of this.cover) if (c.drop || Math.abs(c.x - from.x) < 1.2 && c.z > from.z) consider(c);
     }
     return best;
   }
 
-  shoot(origin, angle, type, speed) {
-    this.shots.push({ x: origin.x, y: origin.y, type, angle, speed, life: 220 });
+  shoot(origin, target, type, speed, angle = 0) {
+    const dx = target.x - origin.x, dy = target.y - origin.y, dz = target.z - origin.z;
+    const scale = speed / (Math.hypot(dx, dy, dz) || 1);
+    const vx = (dx * Math.cos(angle) + dz * Math.sin(angle)) * scale;
+    const vz = (dz * Math.cos(angle) - dx * Math.sin(angle)) * scale;
+    this.shots.push({ x: origin.x, y: origin.y, z: origin.z, type, life: 170,
+      vx, vy: type === 'C' ? .24 : dy * scale, vz, target });
+  }
+
+  fire(keys) {
+    const p = this.p;
+    const origin = { x: p.x, y: p.y + (p.ride ? 1.45 : 1.12), z: p.z };
+    const type = p.ride ? 'tank' : p.weapon;
+    this.target = this.closest(origin, type !== 'C');
+    const target = this.target || { x: p.x, y: origin.y, z: p.z + 20 };
+    p.yaw = Math.atan2(target.x - p.x, target.z - p.z);
+    if (keys.has('fire') && !p.fire) {
+      this.shoot(origin, target, type, type === 'C' ? .32 : .72);
+      p.fire = weapons[type].rate;
+      this.sound(type === 'C' ? 'rocket' : type === 'pistol' ? 'pistol' : 'gun');
+      if (weapons[type].ammo && --p.ammo === 0) {
+        p.weapon = 'pistol';
+        this.announce('PISTOL / UNLIMITED');
+      }
+    }
+    if (keys.has('special') && !p.reload && (p.ride ? p.ride.shells : p.grenades)) {
+      if (p.ride) p.ride.shells--;
+      else p.grenades--;
+      this.shoot(origin, target, p.ride ? 'shell' : 'grenade', .52);
+      p.reload = 32;
+      this.sound('cannon');
+    }
   }
 
   hurt() {
     const p = this.p;
-    if (p.immune) return;
+    if (p.immune || this.mode !== 'playing') return;
     this.sound('hit');
     this.shake = 4;
     p.immune = 70;
     if (p.ride) {
       if (--p.ride.armor === 0) {
-        this.burst(p.x, p.y - 14, 2);
+        this.burst(p, 2);
         p.ride = null;
-        p.vy = -6;
-        p.grounded = false;
+        p.vy = .2;
       }
     } else if (--p.hp === 0) {
-      this.burst(p.x, p.y - 15);
+      this.burst(p);
       this.mode = 'lost';
       this.delay = 35;
     }
@@ -262,8 +269,12 @@ export class Game {
     e.hp -= amount;
     e.flash = 4;
     if (e.hp > 0) return;
+    this.burst(e, e === this.boss ? 3 : 1);
+    if (e.type === 'crate') {
+      if (e.drop) this.items.push({ x: e.x, z: e.z, type: e.drop });
+      return;
+    }
     this.score += e === this.boss ? 5000 : e.type === 'brute' ? 500 : 150;
-    this.burst(e.x, e.y, e === this.boss ? 3 : 1);
     if (e === this.boss) {
       this.mode = this.index === stages.length - 1 ? 'won' : 'clear';
       this.delay = 55;
@@ -272,59 +283,80 @@ export class Game {
   }
 
   attack(e) {
-    if (e.home > this.camera + W || e.home < this.camera - 80 && e.x < this.camera - 40) return;
     const p = this.p;
     const boss = e === this.boss;
+    if (e.z - p.z > (boss ? 23 : 24) || e.z < p.z - 4) return;
     e.age++;
     if (e.flash) e.flash--;
-    if (e.flying) {
-      e.y = e.altitude + Math.sin(e.age * .045) * 24;
-      e.x = e.home + Math.sin(e.age * .026) * (boss ? 30 : 48);
+    if (e.type === 'drone' || boss) {
+      if (e.altitude > 2) e.y = e.altitude + Math.sin(e.age * .044) * .8;
+      e.x = e.home + Math.sin(e.age * .022) * (boss ? 3.8 : 1.8);
     } else if (e.type === 'sentry') {
-      e.x += Math.sign(p.x - e.x) * .65;
-    } else if (boss) e.x = e.home - 46 - Math.sin(e.age * .026) * 50;
-    if (Math.abs(e.x - p.x) < e.w + 7 && Math.abs(e.y - p.y + 15) < e.h + 10) {
-      if (p.ride && !boss) this.damage(e, 20);
+      if (e.z - p.z > 5) e.z -= .029;
+      e.x = e.home + Math.sin(e.age * .038) * 1.15;
+    }
+    e.yaw = Math.atan2(p.x - e.x, p.z - e.z);
+    if (boss && e.age === 45 && this.rescue.freed) {
+      e.turret = false;
+      this.burst({ ...e, y: e.y + 1.6 }, 2);
+      this.damage(e, 75);
+      this.announce('GUNNER / TURRET DOWN', 145);
+    }
+    if (range(e, p) < e.r + .35 && Math.abs(p.y + .85 - e.y) < e.r + .55) {
+      if (p.ride && !boss) this.damage(e, 30);
       else this.hurt();
     }
     if (e.hp <= 0 || --e.fire > 0) return;
     const spread = boss ? this.index + 1 : e.type === 'brute' ? 1 : 0;
-    const angle = aim(e, { x: p.x, y: p.y - 14 });
-    for (let i = -spread; i <= spread; i++) this.shoot(e, angle + i * .19, 'enemy', boss ? 2.25 : 1.65);
-    e.fire = boss ? 58 - this.index * 8 : 105 - this.index * 10;
+    const target = { x: p.x, y: p.y + .76, z: p.z };
+    for (let i = -spread; i <= spread; i++) this.shoot(e, target, 'enemy', boss ? .16 : .115, i * .18);
+    if ((boss && e.turret) || e.type === 'brute') this.hazards.push({ x: p.x, y: .1, z: p.z, life: 70 });
+    e.fire = boss ? 77 - this.index * 8 : 140 - this.index * 12;
   }
 
   advance(s) {
     if (this.mode !== 'playing') return false;
-    if (s.type === 'rocket') {
-      const target = this.closest(s, () => true);
-      if (target) {
-        const delta = aim(s, target) - s.angle;
-        s.angle += clamp(Math.atan2(Math.sin(delta), Math.cos(delta)), -.25, .25);
+    if (s.type === 'C') {
+      if (!s.target.hp || s.target.hp < 0) s.target = this.closest(s) || s.target;
+      const gain = .48 / (distance(s, s.target) || 1);
+      for (const axis of ['x', 'y', 'z']) {
+        s['v' + axis] += ((s.target[axis] - s[axis]) * gain - s['v' + axis]) * .22;
       }
-      this.effects.push({ x: s.x, y: s.y, vx: 0, vy: -.2, life: 11, type: 'smoke' });
+      this.effects.push({ x: s.x, y: s.y, z: s.z, vx: 0, vy: .012, vz: 0, life: 12, r: .16, smoke: true });
     }
-    s.x += Math.cos(s.angle) * s.speed;
-    s.y += Math.sin(s.angle) * s.speed;
-    if (--s.life <= 0 || s.x < this.camera - 50 || s.x > this.camera + W + 60 || s.y > floor || s.y < -40) return false;
-    if (s.type === 'enemy') {
-      const p = this.p;
-      if (Math.abs(s.x - p.x) > (p.ride ? 24 : 8) || Math.abs(s.y - p.y + 15) > 15) return true;
-      this.hurt();
+    const enemy = s.type === 'enemy';
+    const p = this.p;
+    if (--s.life <= 0 || Math.abs(s.x) > 16 || Math.abs(s.z - p.z) > 35 || s.y < 0) return false;
+    // Substeps include the muzzle so a low drone cannot hide inside the barrel.
+    for (let step = 0; step <= 2; step++) {
+      if (step) {
+        s.x += s.vx / 2;
+        s.y += s.vy / 2;
+        s.z += s.vz / 2;
+      }
+      const crate = this.cover.find(c => c.hp > 0 && Math.abs(c.x - s.x) < c.r && Math.abs(c.z - s.z) < c.r && s.y < 1.62);
+      if (enemy) {
+        if (crate) {
+          this.damage(crate, 2);
+          return false;
+        }
+        if (range(s, p) < (p.ride ? 1.15 : .49) && Math.abs(s.y - p.y - .86) < 1) {
+          this.hurt();
+          return false;
+        }
+        continue;
+      }
+      const hit = crate || this.enemies.find(e => this.vulnerable(e) && distance(e, s) < e.r + .16);
+      if (!hit) continue;
+      const amount = weapons[s.type].damage;
+      this.damage(hit, amount);
+      if (['shell', 'grenade', 'C'].includes(s.type)) {
+        this.burst(s);
+        for (const e of this.enemies) if (e !== hit && distance(s, e) < 3.2) this.damage(e, amount);
+      }
       return false;
     }
-    const hit = this.closest(s, e => Math.abs(e.x - s.x) <= e.w + 2 && Math.abs(e.y - s.y) <= e.h + 2);
-    if (!hit) return true;
-    if (s.type === 'mg' || s.type === 'pistol') {
-      this.spark(s.x, s.y, 'spark');
-      this.damage(hit, 1);
-    } else {
-      this.burst(s.x, s.y);
-      for (const e of this.enemies) {
-        if (e === hit || distance(s, e) < 54) this.damage(e, s.type === 'rocket' ? 10 : 6);
-      }
-    }
-    return false;
+    return true;
   }
 
   step(keys, pressed) {
@@ -336,17 +368,33 @@ export class Game {
     this.effects = this.effects.filter(f => {
       f.x += f.vx;
       f.y += f.vy;
-      if (f.type === 'spark') f.vy += .24;
+      f.z += f.vz;
       return --f.life > 0;
     });
     if (this.mode === 'ready' && (keys.size || pressed.size)) this.start();
     if (this.mode !== 'playing') return;
     this.move(keys, pressed);
-    this.ambush();
-    for (const e of this.enemies) {
-      if (this.mode === 'playing' && e.hp > 0) this.attack(e);
+    if (!this.lock && this.p.z >= this.gates[0]) {
+      this.lock = 480;
+      this.sound('alert');
     }
+    if (this.lock) {
+      if (this.lock % 120 === 0) {
+        this.spawn('sentry', -4, this.gates[0] + 11);
+        this.spawn('drone', 3, this.gates[0] + 15);
+      }
+      if (--this.lock === 0) this.gates.shift();
+    }
+    this.fire(keys);
+    for (const e of this.enemies) if (this.mode === 'playing' && e.hp > 0) this.attack(e);
     this.shots = this.shots.filter(s => this.advance(s));
     this.enemies = this.enemies.filter(e => e.hp > 0);
+    this.cover = this.cover.filter(c => c.hp > 0);
+    this.hazards = this.hazards.filter(h => {
+      if (--h.life) return true;
+      this.burst(h, 2);
+      if (range(h, this.p) < 2.25 && this.p.y < 1.3) this.hurt();
+      return false;
+    });
   }
 }

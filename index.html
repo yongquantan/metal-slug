@@ -33,15 +33,15 @@
     </div>
   </header>
   <div class="screen">
-    <canvas width="480" height="248" aria-label="Riptide. Move right, blast the robots and defeat the boss in each stage." tabindex="0"></canvas>
+    <canvas width="480" height="248" aria-label="Riptide. Move with WASD, fire with J, beat the boss in each stage." tabindex="0"></canvas>
   </div>
   <nav aria-label="Game controls">
-    <div class="move"><button data-key="left">A</button><button data-key="right">D</button>Move</div>
-    <div><button data-key="up">W</button>Aim up</div>
-    <div><button data-key="jump">Space</button>Jump</div>
-    <div><button data-key="fire">J</button>Fire</div>
-    <div><button data-key="rocket">K</button>Enemy Chaser</div>
-    <div><button data-key="ride">E</button>Tank</div>
+    <button id="stick" aria-label="Move in any direction"><span></span></button>
+    <div class="move"><button data-key="up">W</button><button data-key="left">A</button><button data-key="down">S</button><button data-key="right">D</button>Move</div>
+    <button data-key="jump"><kbd>Space</kbd>Jump</button>
+    <button data-key="fire"><kbd>J</kbd>Fire</button>
+    <button data-key="special"><kbd>K</kbd><span>Grenade</span></button>
+    <button data-key="ride"><kbd>E</kbd><span>Tank</span></button>
   </nav>
 </main>
 <script type="module" src="./main.mjs"></script>

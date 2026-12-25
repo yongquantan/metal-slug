@@ -10,15 +10,19 @@ const keys = new Set();
 const pressed = new Set();
 const sources = new Map();
 const bindings = {
-  KeyA: 'left', KeyD: 'right', KeyW: 'up',
-  ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up',
-  Space: 'jump', KeyJ: 'fire', KeyK: 'rocket', KeyE: 'ride',
+  KeyA: 'left', KeyD: 'right', KeyW: 'up', KeyS: 'down',
+  ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down',
+  Space: 'jump', KeyJ: 'fire', KeyK: 'special', KeyE: 'ride',
 };
 const controls = [...document.querySelectorAll('[data-key]')];
 const fps = document.querySelector('#fps');
 const pause = document.querySelector('#pause');
 const audio = document.querySelector('#sound');
 const full = document.querySelector('#full');
+const stick = document.querySelector('#stick');
+const special = document.querySelector('[data-key="special"] span');
+const ride = document.querySelector('[data-key="ride"] span');
+let stickId;
 
 function syncButtons() {
   for (const b of controls) b.classList.toggle('pressed', keys.has(b.dataset.key));
@@ -40,11 +44,50 @@ function release(source) {
 }
 
 function reset() {
+  resetStick();
   sources.clear();
   keys.clear();
   pressed.clear();
   syncButtons();
 }
+
+function resetStick() {
+  stickId = undefined;
+  stick.firstElementChild.style.transform = '';
+  release('stickX');
+  release('stickZ');
+}
+
+function axis(source, value, negative, positive) {
+  const action = Math.abs(value) < .3 ? undefined : value < 0 ? negative : positive;
+  if (sources.get(source) === action) return;
+  release(source);
+  if (action) press(source, action);
+}
+
+function steer(e) {
+  if (e.pointerId !== stickId) return;
+  const rect = stick.getBoundingClientRect();
+  const x = e.clientX - rect.left - rect.width / 2;
+  const y = e.clientY - rect.top - rect.height / 2;
+  const radius = rect.width * .32;
+  const length = Math.max(radius, Math.hypot(x, y));
+  stick.firstElementChild.style.transform = `translate(${radius * x / length}px, ${radius * y / length}px)`;
+  axis('stickX', x / length, 'left', 'right');
+  axis('stickZ', y / length, 'up', 'down');
+}
+
+stick.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  if (stickId !== undefined) return;
+  stickId = e.pointerId;
+  stick.setPointerCapture(stickId);
+  steer(e);
+});
+stick.addEventListener('pointermove', steer);
+stick.addEventListener('lostpointercapture', e => {
+  if (stickId === e.pointerId) resetStick();
+});
 
 function buttonState(button, alternate, name, key) {
   button.classList.toggle('alternate', alternate);
@@ -122,7 +165,7 @@ window.addEventListener('blur', () => {
 
 const interval = 1000 / 60;
 let last = performance.now(), sample = last, frames = 0, accumulator = 0;
-let mode;
+let mode, riding;
 function frame(now) {
   accumulator += Math.min(100, Math.max(0, now - last));
   last = now;
@@ -136,6 +179,11 @@ function frame(now) {
     buttonState(pause, mode === 'paused', mode === 'paused' ? 'Resume' : 'Pause', 'P');
     pause.disabled = !['playing','ready','paused'].includes(mode);
     canvas.classList.toggle('action', !['playing','ready'].includes(mode));
+  }
+  if (riding !== !!game.p.ride) {
+    riding = !!game.p.ride;
+    special.textContent = riding ? 'Cannon' : 'Grenade';
+    ride.textContent = riding ? 'Exit' : 'Tank';
   }
   draw(game);
   frames++;
