@@ -59,7 +59,7 @@ export function scores(suspend, canvas) {
       const response = await fetch(endpoint, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ room: code, player, score: submitted }),
-        signal: request.signal, mode: 'same-origin', credentials: 'omit',
+        signal: request.signal, mode: 'same-origin',
       });
       const result = await response.json();
       if (pending !== request) return;
