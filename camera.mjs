@@ -5,7 +5,7 @@ import { Rook } from './rook.mjs';
 const focal = 674;
 const art = {};
 export async function loadArt() {
-  await Promise.all(['port','refinery','fortress','sites','ground','props','fx','units','pilot','bosses','armor'].map(async name => {
+  await Promise.all(['port','refinery','fortress','sites','ground','props','fx','units','pilot','standing','bosses','armor'].map(async name => {
     const img = new Image();
     img.src = './art/' + name + '.webp';
     await img.decode();

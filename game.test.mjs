@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Game, stages, weapons } from './game.mjs';
+import { Game, railX, stages, weapons } from './game.mjs';
 
 function run(g, frames, actions = [], taps = []) {
   const held = new Set(actions);
@@ -231,6 +231,45 @@ test('Ironclad leaves a reachable safe lane and punishes standing still', () => 
   }
 });
 
+test('artillery upgrades a recent hit without stacking damage in either order', () => {
+  for (const heavyFirst of [true, false]) {
+    const g = new Game();
+    g.start();
+    g.enemies = [];
+    g.hurt(heavyFirst ? 3 : 1);
+    run(g, heavyFirst ? 10 : 66);
+    g.hurt(heavyFirst ? 1 : 3);
+    g.hurt(3);
+    assert.equal(g.p.hp, 3);
+  }
+});
+
+test('boarding, dismounting and armor failure protect against overlapping strikes', () => {
+  const g = new Game();
+  g.start();
+  g.enemies = [];
+  const tank = g.tanks[0];
+  g.p.z = tank.z;
+  g.board();
+  g.hurt(3);
+  assert.equal(tank.armor, 8);
+  run(g, 40);
+  g.hurt(1);
+  g.hurt(3);
+  assert.equal(tank.armor, 5);
+  g.board();
+  g.hurt(3);
+  assert.equal(g.p.hp, 6);
+  run(g, 65);
+  g.board();
+  tank.armor = 1;
+  run(g, 40);
+  g.hurt();
+  assert.equal(g.p.ride, null);
+  g.hurt(3);
+  assert.equal(g.p.hp, 6);
+});
+
 test('Leviathan changes dodge axes and victory clears artillery warnings', () => {
   const g = new Game();
   g.load(2, 0);
@@ -266,7 +305,36 @@ test('a blocked dismount keeps the tank, then uses the clear side', () => {
   g.cover.pop();
   g.board();
   assert.equal(g.p.ride, null);
-  assert.equal(g.p.x, 2.15);
+  assert.equal(g.p.x, 2.45);
+});
+
+test('Rook clears both rails and only dismounts to reachable ground', () => {
+  for (const side of [-1, 1]) {
+    const g = new Game();
+    g.enemies = [];
+    g.p.ride = g.tanks[0];
+    run(g, 70, [side < 0 ? 'left' : 'right']);
+    const edge = g.p.x;
+    assert.ok(side * edge > 4 && Math.abs(edge) + 2.42 < railX - .07);
+    g.crate(edge - side * 2.45, 0);
+    run(g, 1, [], ['ride']);
+    assert.equal(g.p.ride, g.tanks[0]);
+    g.cover = [];
+    run(g, 1, [], ['ride']);
+    assert.equal(g.p.ride, null);
+    assert.ok(Math.abs(g.p.x) < Math.abs(edge) - 2.3);
+    assert.equal(g.nearby, g.tanks[0]);
+  }
+});
+
+test('blocked forward movement stops the pilot gait at the first double crate', () => {
+  const g = new Game();
+  run(g, 60, ['up']);
+  assert.equal(g.p.weapon, 'H');
+  run(g, 35, ['right']);
+  run(g, 141, ['up']);
+  assert.ok(g.p.z > 18 && g.p.z < 19);
+  assert.equal(g.p.walk, false);
 });
 
 test('pause freezes simulation; losing retries only the current stage', () => {

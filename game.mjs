@@ -12,6 +12,10 @@ export const weapons = {
   shell: { damage: 26 }, grenade: { damage: 15 },
 };
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(v, hi));
+export const railX = 7.65;
+const footLimit = railX - .75;
+// Leave room for the rotated tracks when parked and the full turret sweep.
+const tankLimit = railX - 2.6;
 export function muzzleOffset(yaw) {
   const angle = Math.abs(yaw);
   return (yaw < 0 ? -1 : 1) * (angle < .32 || angle >= 2.02 ? .41 : angle < 1.15 ? .65 : .86);
@@ -37,7 +41,7 @@ export class Game {
     this.gates = [...this.stage.gates];
     this.notice = this.target = null;
     this.p = { x: 0, y: 0, z: 0, vy: 0, yaw: 0, hp: 6, grenades: 8, weapon: 'pistol', ammo: 0,
-      immune: 0, fire: 0, reload: 0, grounded: true, ride: null };
+      immune: 0, hitDamage: 0, transition: 0, fire: 0, reload: 0, grounded: true, ride: null };
     this.shots = [];
     this.effects = [];
     this.hazards = [];
@@ -122,16 +126,16 @@ export class Game {
     if (p.ride) Object.assign(p.ride, { x: p.x, z: p.z });
     if (next) {
       p.ride = next;
-      p.immune = 40;
+      p.transition = 40;
       this.announce('CANNON ONLINE');
     } else if (p.ride) {
       const side = p.x < 0 ? 1 : -1;
-      const exit = [side, -side].map(s => p.x + s * 2.15).find(x =>
-        Math.abs(x) <= 6.9 && !this.cover.some(c => Math.abs(c.x - x) < 1.3 && Math.abs(c.z - p.z) < 1.3));
+      const exit = [side, -side].map(s => p.x + s * 2.45).find(x =>
+        Math.abs(x) <= footLimit && !this.cover.some(c => Math.abs(c.x - x) < 1.3 && Math.abs(c.z - p.z) < 1.3));
       if (exit === undefined) return this.announce('MOVE TO CLEAR GROUND');
       p.x = exit;
       p.ride = null;
-      p.immune = Math.max(p.immune, 45);
+      p.transition = 45;
       p.vy = .16;
       p.grounded = false;
       this.announce('DISEMBARKED');
@@ -164,6 +168,7 @@ export class Game {
   move(keys, pressed) {
     const p = this.p;
     if (p.immune) p.immune--;
+    if (p.transition) p.transition--;
     if (p.fire) p.fire--;
     if (p.reload) p.reload--;
     if (pressed.has('ride')) this.board();
@@ -196,7 +201,8 @@ export class Game {
       }
       return true;
     };
-    const x = clamp(p.x + dx * speed, -6.9, 6.9);
+    const width = p.ride ? tankLimit : footLimit;
+    const x = clamp(p.x + dx * speed, -width, width);
     const z = clamp(p.z + dz * speed, 0, limit);
     if (fits(x, p.z)) p.x = x;
     if (fits(p.x, z)) p.z = z;
@@ -273,18 +279,23 @@ export class Game {
 
   hurt(damage = 1) {
     const p = this.p;
-    if (p.immune || this.mode !== 'playing') return;
+    if (p.transition || this.mode !== 'playing') return;
+    // Overlapping hits cost only the strongest impact, regardless of order.
+    const extra = damage - (p.immune ? p.hitDamage : 0);
+    if (extra <= 0) return;
     this.sound('hit');
     this.shake = 4;
-    p.immune = 70;
+    p.immune = damage > 1 ? 60 : 70;
+    p.hitDamage = damage;
     if (p.ride) {
-      p.ride.armor = Math.max(0, p.ride.armor - damage);
+      p.ride.armor = Math.max(0, p.ride.armor - extra);
       if (!p.ride.armor) {
         this.burst(p, 2);
         p.ride = null;
+        p.transition = 70;
         p.vy = .2;
       }
-    } else if ((p.hp = Math.max(0, p.hp - damage)) === 0) {
+    } else if ((p.hp = Math.max(0, p.hp - extra)) === 0) {
       this.burst(p);
       this.mode = 'lost';
       this.delay = 35;

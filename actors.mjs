@@ -26,7 +26,9 @@ function pilot(v, game) {
     const width = [.83,.85,.86,1.27,1.68,.86][frame];
     const bob = p.walk ? Math.sin(clock * 2) * .039 : .013 * Math.sin(tick * .08);
     c.rotate(p.walk ? .02 * Math.sin(clock) : 0);
-    v.sprite('pilot', frame, width, 1.86 + bob);
+    if (!p.walk && p.grounded && frame >= 3) {
+      v.sprite('standing', frame - 3, [.94, 1.05, .78][frame - 3], 1.86 + bob);
+    } else v.sprite('pilot', frame, width, 1.86 + bob);
     if (firing) v.sprite('fx', 4, .59, .59, Math.abs(muzzleOffset(p.yaw)), 1.2);
   });
 }

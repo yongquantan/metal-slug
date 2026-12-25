@@ -1,3 +1,5 @@
+import { railX } from './game.mjs';
+
 function pole(v, x, z) {
   const a = v.project(x, 0, z);
   const top = v.project(x, 7, z);
@@ -29,7 +31,7 @@ export function level(v, game) {
     for (let i = Math.floor((p.z + 68) / 4); i >= 0 && i * 4 > v.z + .5; i--) {
       const z = i * 4;
       const k = Math.abs(i + s * 11);
-      const x = s * 7.65;
+      const x = s * railX;
       v.box(x, .12, z, .44, .24, 3.95, '#a79b84');
       v.box(x, .6, z, .14, 1.2, .14, '#6b5643');
       v.box(x, .99, z, .11, .1, 4, '#755f46');

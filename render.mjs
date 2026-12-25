@@ -99,7 +99,7 @@ function markers(v, g) {
   for (const item of g.items) {
     if (item.z < p.z - .5 || item.z > p.z + 18 || p.ride && item.type !== 'aid') continue;
     const aid = item.type === 'aid';
-    const name = aid ? '+' : item.type;
+    const name = aid ? '+' : item.type === 'C' ? 'C  /  CHASER' : 'H';
     const close = item.z - p.z < 7 && Math.abs(item.x - p.x) < 3;
     const value = !aid && close ? (p.weapon === item.type ? 'REFILL  ' : p.ammo ? 'SWAP TO  ' : '') +
       (item.type === 'H' ? 'HEAVY MG' : 'ENEMY CHASER') : name;
