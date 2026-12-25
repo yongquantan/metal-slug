@@ -285,7 +285,8 @@ export class Game {
     if (extra <= 0) return;
     this.sound('hit');
     this.shake = 4;
-    p.immune = damage > 1 ? 60 : 70;
+    // Each Ironclad volley (69 ticks apart) has its own dodge window.
+    p.immune = 68;
     p.hitDamage = damage;
     if (p.ride) {
       p.ride.armor = Math.max(0, p.ride.armor - extra);

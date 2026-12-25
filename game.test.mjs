@@ -237,7 +237,7 @@ test('artillery upgrades a recent hit without stacking damage in either order', 
     g.start();
     g.enemies = [];
     g.hurt(heavyFirst ? 3 : 1);
-    run(g, heavyFirst ? 10 : 66);
+    run(g, 66);
     g.hurt(heavyFirst ? 1 : 3);
     g.hurt(3);
     assert.equal(g.p.hp, 3);
