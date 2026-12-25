@@ -54,12 +54,14 @@ export class Game {
     this.tick = this.camera = this.shake = this.delay = 0;
     this.ambushes = [...this.stage.ambushes];
     this.lock = 0;
+    this.notice = null;
     this.p = { x: 74, y: floor, vy: 0, dir: 1, hp: 6, missiles: 10,
-      immune: 0, fire: 0, reload: 0, grounded: true, ride: null };
+      immune: 0, fire: 0, reload: 0, grounded: true, ride: null, heavy: false };
     this.shots = [];
     this.effects = [];
     this.tanks = this.stage.tanks.map(x => ({ x, armor: 6 }));
     this.items = ['aid', 'rockets'].flatMap(type => this.stage[type].map(x => ({ x, type })));
+    this.items.push({ x: index === 2 ? 177 : 219, type: 'heavy' });
     this.enemies = [];
     for (const [type, positions] of Object.entries(this.stage.enemies)) {
       for (const x of positions) this.spawn(type, x);
@@ -114,12 +116,14 @@ export class Game {
   move(keys, pressed) {
     const p = this.p;
     if (pressed.has('ride')) {
-      if (this.nearby) {
+      if (p.ride && !p.grounded) {
+        this.notice = { text: 'LAND TO EXIT', life: 60 };
+      } else if (this.nearby) {
         if (p.ride) p.ride.x = p.x;
         p.ride = this.nearby;
         p.immune = 50;
         this.sound('load');
-      } else if (p.ride && p.grounded) {
+      } else if (p.ride) {
         p.ride.x = p.x;
         p.ride = null;
         p.vy = -5;
@@ -152,8 +156,9 @@ export class Game {
     if (p.fire) p.fire--;
     if (p.reload) p.reload--;
     p.up = keys.has('up');
-    const muzzle = { x: p.x + (p.up ? 3 : p.ride ? 35 : 21) * p.dir,
-      y: p.y - (p.up ? 38 : p.ride ? 24 : 16) };
+    const reach = p.ride ? 35 : p.heavy ? 21 : 13;
+    const muzzle = { x: p.x + (p.up ? 3 : reach) * p.dir,
+      y: p.y - (p.up ? (p.ride ? 24 : 15) + reach : p.ride ? 24 : 16) };
     if (keys.has('fire') && !p.fire) {
       let angle = p.up ? -Math.PI / 2 : p.dir === 1 ? 0 : Math.PI;
       if (!p.up) {
@@ -161,9 +166,9 @@ export class Game {
           Math.abs(e.y - muzzle.y) < e.h + 4 + Math.abs(e.x - muzzle.x) * (p.ride ? .55 : .26));
         if (target && Math.abs(target.y - muzzle.y) > target.h - 3) angle = aim(muzzle, target);
       }
-      this.shoot(muzzle, angle, p.ride ? 'shell' : 'mg', 8);
-      p.fire = p.ride ? 17 : 5;
-      this.sound(p.ride ? 'cannon' : 'gun');
+      this.shoot(muzzle, angle, p.ride ? 'shell' : p.heavy ? 'mg' : 'pistol', 8);
+      p.fire = p.ride ? 17 : p.heavy ? 5 : 15;
+      this.sound(p.ride ? 'cannon' : p.heavy ? 'gun' : 'pistol');
     }
     if (keys.has('rocket') && !p.reload && p.missiles) {
       this.shoot({ x: p.x, y: p.y - 23 }, -Math.PI / 2 + p.dir * .55, 'rocket', 5);
@@ -173,13 +178,21 @@ export class Game {
     }
     this.items = this.items.filter(item => {
       if (Math.abs(item.x - p.x) > 20 || p.y < floor - 36) return true;
-      if (item.type === 'aid') {
+      let text;
+      if (item.type === 'heavy') {
+        p.heavy = true;
+        p.fire = 0;
+        text = 'HEAVY MACHINE GUN';
+      } else if (item.type === 'aid') {
         if (p.hp === 6) return true;
+        text = 'HEALTH +' + Math.min(3, 6 - p.hp);
         p.hp = Math.min(6, p.hp + 3);
       } else {
         if (p.missiles === 30) return true;
+        text = 'ENEMY CHASER +' + Math.min(4, 30 - p.missiles);
         p.missiles = Math.min(30, p.missiles + 4);
       }
+      this.notice = { text, life: 100 };
       this.sound('load');
       return false;
     });
@@ -302,7 +315,7 @@ export class Game {
     }
     const hit = this.closest(s, e => Math.abs(e.x - s.x) <= e.w + 2 && Math.abs(e.y - s.y) <= e.h + 2);
     if (!hit) return true;
-    if (s.type === 'mg') {
+    if (s.type === 'mg' || s.type === 'pistol') {
       this.spark(s.x, s.y, 'spark');
       this.damage(hit, 1);
     } else {
@@ -317,6 +330,7 @@ export class Game {
   step(keys, pressed) {
     if (this.mode === 'paused') return;
     this.tick++;
+    if (this.notice && --this.notice.life === 0) this.notice = null;
     if (this.delay) this.delay--;
     this.shake = Math.max(0, this.shake - .35);
     this.effects = this.effects.filter(f => {

@@ -20,10 +20,16 @@ test('ready and pause freeze combat; a jump can land on a platform', () => {
   assert.equal(game.p.grounded, true);
 });
 
-test('held MG fires repeatedly without using missiles', () => {
+test('walking over the H crate triples the firing rate without using missiles', () => {
   const game = new Game();
-  for (let i = 0; i < 16; i++) game.step(actions('fire'), actions());
-  assert.equal(game.shots.filter(s => s.type === 'mg').length, 4);
+  for (let i = 0; i < 15; i++) game.step(actions('fire'), actions());
+  assert.equal(game.shots.filter(s => s.type === 'pistol').length, 1);
+  assert.equal(game.p.heavy, false);
+  for (let i = 0; i < 58; i++) game.step(actions('right'), actions());
+  assert.equal(game.p.heavy, true);
+  assert.equal(game.notice.text, 'HEAVY MACHINE GUN');
+  for (let i = 0; i < 15; i++) game.step(actions('fire', 'up'), actions());
+  assert.equal(game.shots.filter(s => s.type === 'mg').length, 3);
   assert.equal(game.p.missiles, 10);
 });
 
@@ -36,6 +42,7 @@ test('a full launcher leaves the missile pickup until ammo is spent', () => {
   assert.ok(g.items.includes(crate));
   g.step(actions('rocket'), actions());
   assert.equal(g.p.missiles, 30);
+  assert.equal(g.notice.text, 'ENEMY CHASER +1');
   assert.ok(!g.items.includes(crate));
 });
 
@@ -59,6 +66,11 @@ test('tank can be parked, remounted and destroyed without consuming pilot HP', (
   tank.x = game.p.x;
   game.step(actions('right'), actions('ride'));
   assert.equal(game.p.ride, tank);
+  game.step(actions(), actions('jump'));
+  game.step(actions(), actions('ride'));
+  assert.equal(game.p.ride, tank);
+  assert.equal(game.notice.text, 'LAND TO EXIT');
+  for (let i = 0; i < 35; i++) game.step(actions(), actions());
   game.step(actions(), actions('ride'));
   assert.equal(game.p.ride, null);
   assert.equal(tank.x, game.p.x);

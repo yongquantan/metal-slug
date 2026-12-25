@@ -48,6 +48,7 @@ const gun = [
 ];
 
 const glove = ['.xxxx...', 'xccacxx.', 'xaatsbsx', '.xttnbnx', '..xxxxx.'];
+const pistol = ['..xxx....xx..', '.xxxxxxxxxxxx', '.xsssssssssbx', '.xbbbbnnnnbbx', '.xxxxxxxxxxxx', '.xnbnx.......', '.xxxx........'];
 const sprites = new Map();
 function stamp(c, x, y, rows) {
   if (!sprites.has(rows)) {
@@ -92,9 +93,9 @@ export function hero(c, p, tick) {
   c.save();
   c.translate(1, -15);
   if (p.up) c.rotate(-Math.PI / 2);
-  const recoil = p.fire >= 4 ? -2 : 0;
-  stamp(c, recoil, -4, gun);
-  if (recoil) flash(c, 20, -1);
+  const recoil = p.fire >= (p.heavy ? 4 : 14) ? -2 : 0;
+  stamp(c, recoil, -4, p.heavy ? gun : pistol);
+  if (recoil) flash(c, p.heavy ? 20 : 11, -1);
   stamp(c, -6, -1, glove);
   c.restore();
 }

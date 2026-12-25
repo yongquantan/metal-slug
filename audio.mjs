@@ -52,6 +52,10 @@ function note(type, from, to, length, vol, delay = 0) {
 export function sound(id) {
   if (muted || !audio) return;
   switch (id) {
+    case 'pistol':
+      note('square', 420, 72, .095, .19);
+      note('noise', 4200, 820, .07, .26);
+      break;
     case 'gun':
       note('noise', 5600, 750, .08, .38);
       note('triangle', 235, 48, .08, .42);

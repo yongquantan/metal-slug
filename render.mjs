@@ -22,7 +22,7 @@ function hud(c, game) {
     label(c, 'ARMOR', 16, 30, '#d4ff63');
     for (let i = 0; i < 6; i++) box(c, 50 + i * 4, 30, 3, 7, i < p.ride.armor ? '#b8ed59' : '#41485a');
   } else {
-    label(c, 'HEAVY MG', 16, 30, cream);
+    label(c, p.heavy ? 'HEAVY MG' : 'SIDEARM', 16, 30, cream);
     line(c, 69, 32, 73, 36, '#69f5ef');
     line(c, 69, 36, 73, 32, '#69f5ef');
     box(c, 68, 33, 1, 3, '#69f5ef');
@@ -34,6 +34,10 @@ function hud(c, game) {
   rocket(c);
   c.restore();
   label(c, String(p.missiles).padStart(2, '0'), 103, 30, cream);
+  if (game.notice) {
+    panel(c, 9, 46, 116, 17);
+    label(c, game.notice.text, 67, 51, gold, 1, true);
+  }
 
   const width = game.stage.name.length * 6 + 35;
   const x = W / 2 - Math.floor(width / 2);
@@ -118,7 +122,10 @@ export function renderer(canvas) {
       box(c, x - 10, y, 20, 19, ink);
       box(c, x - 9, y + 1, 18, 17, item.type === 'aid' ? '#4bffbf' : '#ffbf36');
       box(c, x - 8, y + 2, 16, 15, '#223050');
-      if (item.type === 'aid') {
+      if (item.type === 'heavy') {
+        banner(c, x, y - 21, 'HEAVY MG', gold);
+        label(c, 'H', x, y + 3, gold, 2, true);
+      } else if (item.type === 'aid') {
         box(c, x - 2, y + 4, 4, 11, '#4bffbf');
         box(c, x - 6, y + 8, 12, 4, '#4bffbf');
       } else {

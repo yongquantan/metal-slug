@@ -6,16 +6,16 @@ Serve this directory with `python3 -m http.server 8080`, then open [localhost:80
 
 ## Play
 
-Head right from Breaker Bay through Ember Works to Midnight Spire. Survive the timed ambushes and destroy each stage's boss. The stage restarts on defeat, keeping the score earned in earlier stages.
+Head right from Breaker Bay through Ember Works to Midnight Spire. Grab the gold H crate near the start of each stage to upgrade your sidearm to a heavy machine gun. Survive the timed ambushes and destroy each stage's boss. The stage restarts on defeat, keeping the score earned in earlier stages.
 
 | Action | Key |
 | --- | --- |
 | Move / turn | A, D or left, right |
 | Aim up | W or up |
 | Jump through platforms | Space |
-| Fire heavy machine gun or tank cannon | Hold J |
+| Fire sidearm, heavy machine gun or tank cannon | Hold J |
 | Launch Enemy Chaser homing missiles | K |
-| Board, swap or leave a tank | E near a tank |
+| Board, swap or leave a tank | E near a tank; land before exiting |
 | Pause / resume | P or Escape |
 | Retry, continue or play again | Enter or tap the overlay |
 | Sound / fullscreen | M / F |
