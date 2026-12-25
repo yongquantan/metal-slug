@@ -83,6 +83,11 @@ function activate() {
 pause.addEventListener('click', togglePause);
 audio.addEventListener('click', toggleAudio);
 full.addEventListener('click', fullscreen);
+for (const button of document.querySelectorAll('.tools button')) {
+  button.addEventListener('click', e => {
+    if (e.detail) canvas.focus({ preventScroll: true });
+  });
+}
 document.addEventListener('fullscreenchange', updateFull);
 canvas.addEventListener('click', () => {
   if (game.mode !== 'playing') activate();
@@ -99,6 +104,7 @@ for (const b of controls) {
 window.addEventListener('keydown', e => {
   if (e.altKey || e.ctrlKey || e.metaKey) return;
   const code = e.code;
+  if ((code === 'Enter' || code === 'Space') && e.target.closest?.('.tools button')) return;
   if (bindings[code] || ['KeyP','KeyM','KeyF','Escape','Enter'].includes(code)) e.preventDefault();
   if (e.repeat) return;
   if (code === 'KeyM') toggleAudio();
