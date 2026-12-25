@@ -1,5 +1,3 @@
-import { H } from './game.mjs';
-
 function pole(v, x, z) {
   const a = v.project(x, 0, z);
   const top = v.project(x, 7, z);
@@ -36,11 +34,7 @@ export function level(v, game) {
       v.box(x, .6, z, .14, 1.2, .14, '#6b5643');
       v.box(x, .99, z, .11, .1, 4, '#755f46');
       v.box(x, .55, z, .06, .06, 4, '#796048');
-      const a = v.project(x, 0, z);
-      if (a.y < H + 150) {
-        const end = v.project(x, 0, z + 3);
-        v.line(a, end, '#c99c49b0', a.scale * .12);
-      }
+      v.box(s * 7.12, .006, z, .11, .012, 2.95, '#c99c49');
       if (k % 11 === 1) {
         if (!index) v.prop('props', 3, s * 12, 0, z, 9.3, 11.2, s > 0);
         else v.prop('sites', (index - 1) * 3, s * 11, 0, z, 7, 11, s > 0);

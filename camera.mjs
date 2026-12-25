@@ -5,7 +5,7 @@ import { Rook } from './rook.mjs';
 const focal = 674;
 const art = {};
 export async function loadArt() {
-  await Promise.all(['port','refinery','fortress','sites','ground','props','fx','units','pilot','bosses'].map(async name => {
+  await Promise.all(['port','refinery','fortress','sites','ground','props','fx','units','pilot','bosses','armor'].map(async name => {
     const img = new Image();
     img.src = './art/' + name + '.webp';
     await img.decode();
@@ -46,8 +46,18 @@ export class Camera {
     this.queue = [];
     this.scene = new T.Scene();
     this.lens = new T.PerspectiveCamera(Math.atan(H / (2 * focal)) * 360 / Math.PI, W / H, .1, 120);
-    this.gl = new T.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
-    this.gl.setSize(768, 398, false);
+    const surface = document.createElement('canvas');
+    const context = surface.getContext('webgl2', { powerPreference: 'high-performance' });
+    if (!context) throw new Error('WebGL 2 is required. Enable graphics acceleration or try another browser, then reload.');
+    this.gl = new T.WebGLRenderer({ canvas: surface, context });
+    const ext = context.getExtension('WEBGL_debug_renderer_info');
+    const software = ext && /swiftshader|llvmpipe/i.test(context.getParameter(ext.UNMASKED_RENDERER_WEBGL));
+    const resize = () => {
+      const width = software ? 528 : Math.min(1920, Math.ceil(c.canvas.clientWidth * devicePixelRatio));
+      this.gl.setSize(width, Math.round(width * H / W), false);
+    };
+    resize();
+    new ResizeObserver(resize).observe(c.canvas);
     const canvas = this.gl.domElement;
     canvas.className = 'world';
     c.canvas.before(canvas);
@@ -59,13 +69,27 @@ export class Camera {
     this.scene.fog = new T.FogExp2(0xdfc8a5, .026);
     const sun = this.sun = new T.DirectionalLight(0xffdfa8, 2.1);
     sun.position.set(9, 8, -5);
-    this.skyLight = new T.HemisphereLight(0xfffff6, 0x927757, 1.71);
+    this.skyLight = new T.HemisphereLight(0xfffff6, 0x927757, 1.4);
     this.scene.add(sun, this.skyLight);
+    const rim = new T.DirectionalLight(0xc4dcff, 1.15);
+    rim.position.set(-5, 4, 2);
+    this.scene.add(rim);
+    if (!software) {
+      this.gl.shadowMap.enabled = true;
+      this.gl.shadowMap.type = T.PCFShadowMap;
+      sun.castShadow = true;
+      sun.shadow.mapSize.set(1024, 1024);
+      Object.assign(sun.shadow.camera, { left: -10, right: 10, top: 10, bottom: -10, far: 46 });
+      sun.shadow.camera.updateProjectionMatrix();
+      sun.shadow.normalBias = .018;
+      this.scene.add(sun.target);
+    }
     const sand = texture('ground');
     sand.wrapS = sand.wrapT = T.RepeatWrapping;
     sand.repeat.set(4, 12);
     const road = new T.Mesh(new T.PlaneGeometry(32, 96), new T.MeshLambertMaterial({ map: sand }));
     road.rotation.x = -Math.PI / 2;
+    road.receiveShadow = true;
     this.scene.add(road);
     this.road = road;
     this.blocks = new T.InstancedMesh(new T.BoxGeometry(), new T.MeshLambertMaterial(), 256);
@@ -74,11 +98,15 @@ export class Camera {
     this.dummy = new T.Object3D();
     this.tint = new T.Color();
     this.point = new T.Vector3();
-    this.tanks = [new Rook(this.scene), new Rook(this.scene)];
+    const armor = texture('armor');
+    this.tanks = [0, 1].map(() => new Rook(this.scene, armor, software));
     this.contact = contactMap();
     this.props = new Map();
     this.tile = new T.PlaneGeometry();
     this.crate = new T.BoxGeometry();
+    this.rings = new T.InstancedMesh(new T.RingGeometry(2.12, 2.25, 48), new T.MeshBasicMaterial(), 32);
+    this.rings.frustumCulled = false;
+    this.scene.add(this.rings);
   }
 
   follow(game) {
@@ -91,6 +119,8 @@ export class Camera {
     this.lens.setViewOffset(W, H, 0, H / 2 - this.horizon, W, H);
     this.lens.updateMatrixWorld();
     this.road.position.z = -Math.floor(this.z / 8) * 8 - 48;
+    this.sun.target.position.set(p.x, 0, -p.z - 4);
+    this.sun.position.set(p.x + 13.5, 12, -p.z - 11.5);
     const i = game.index;
     this.scene.background = this.skies[i];
     this.scene.background.offset.x = .045 + this.x * .004;
@@ -99,6 +129,7 @@ export class Camera {
     this.skyLight.color.set([0xfffff6, 0xffcfa2, 0x92a6c5][i]);
     this.road.material.color.set([0xffffff, 0xe8b490, 0x627190][i]);
     this.queue.length = this.blocks.count = 0;
+    this.rings.count = 0;
     for (const mesh of this.props.values()) mesh.count = 0;
     this.tanks.forEach((tank, index) => {
       const t = game.tanks[index];
@@ -118,6 +149,7 @@ export class Camera {
           side: T.DoubleSide, depthWrite: !shadow });
       const mesh = new T.InstancedMesh(crate ? this.crate : this.tile, material, 128);
       mesh.frustumCulled = false;
+      mesh.castShadow = mesh.receiveShadow = crate;
       mesh.count = 0;
       this.scene.add(mesh);
       this.props.set(key, mesh);
@@ -134,6 +166,28 @@ export class Camera {
 
   contactAt(x, z, w, h) {
     this.prop('shadow', 0, x - w * .08, 0, z, w, h);
+  }
+
+  strike(h, p) {
+    const color = h.life % 16 < 8 ? '#f53916' : '#ffbd4f';
+    if (h.lane !== undefined) {
+      for (const side of [-1, 1]) {
+        const edge = h.lane + side * 1.65;
+        this.box(edge, .035, p.z, .12, .02, 32, '#71ffad');
+        for (let x = edge + side * .4; Math.abs(x) < 7.45; x += side * .85) {
+          this.box(x, .026, p.z, .13, .02, 32, color);
+        }
+      }
+      return;
+    }
+    const d = this.dummy, i = this.rings.count++;
+    d.position.set(h.x, .04, -h.z);
+    d.scale.setScalar(1);
+    d.rotation.x = -Math.PI / 2;
+    d.updateMatrix();
+    this.rings.setMatrixAt(i, d.matrix);
+    this.rings.setColorAt(i, this.tint.set(color));
+    d.rotation.x = 0;
   }
 
   box(x, y, z, w, h, d, color) {
@@ -157,6 +211,11 @@ export class Camera {
   }
 
   flush() {
+    this.rings.visible = this.rings.count > 0;
+    if (this.rings.visible) {
+      this.rings.instanceMatrix.needsUpdate = true;
+      this.rings.instanceColor.needsUpdate = true;
+    }
     this.blocks.instanceMatrix.needsUpdate = true;
     this.blocks.instanceColor.needsUpdate = true;
     for (const mesh of this.props.values()) {

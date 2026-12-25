@@ -1,4 +1,4 @@
-import { weapons } from './game.mjs';
+import { weapons, muzzleOffset } from './game.mjs';
 
 function pilot(v, game) {
   const { p, tick } = game;
@@ -23,7 +23,7 @@ function pilot(v, game) {
       const bob = p.walk ? Math.sin(clock * 2) * .039 : .013 * Math.sin(tick * .08);
       c.rotate(p.walk ? .02 * Math.sin(clock) : 0);
       v.sprite('pilot', frame, width, 1.86 + bob);
-      if (firing) v.sprite('fx', 4, .59, .59, frame === 4 ? .86 : frame === 3 ? .65 : .36, .91);
+      if (firing) v.sprite('fx', 4, .59, .59, Math.abs(muzzleOffset(p.yaw)), 1.2);
     }
   });
 }
@@ -49,7 +49,7 @@ function enemy(v, g, e) {
 export function actors(v, game) {
   const { p, tick, rescue, boss } = game;
   for (const e of game.enemies) {
-    if (e.z < p.z - 2 || e.z > p.z + 44 || !game.vulnerable(e)) continue;
+    if (e.z < v.z + .35 || e.z > p.z + 44 || !game.vulnerable(e)) continue;
     enemy(v, game, e);
   }
   if (!rescue.freed && rescue.z > p.z - 2) {
@@ -64,7 +64,7 @@ export function actors(v, game) {
   }
   if (p.hp) pilot(v, game);
   for (const f of game.effects) {
-    if (f.z < v.z + 1) continue;
+    if (f.z < v.z + 1 || f.smoke && f.z < p.z - .5) continue;
     v.plane(f.x, f.y, f.z, c => {
       const size = f.smoke ? .44 : f.r * 4;
       c.globalAlpha *= Math.min(1, f.life / 13);

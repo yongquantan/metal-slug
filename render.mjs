@@ -4,6 +4,7 @@ import { actors } from './actors.mjs';
 import { Camera, loadArt } from './camera.mjs';
 
 const white = '#fffaf1', gold = '#ffcd75';
+const compact = matchMedia('(pointer: coarse), (max-width: 800px), (max-height: 490px)');
 function text(c, value, x, y, size = 18, color = white, align = 'left') {
   c.font = 'bold ' + size + 'px Arial, sans-serif';
   c.textAlign = align;
@@ -15,11 +16,32 @@ function text(c, value, x, y, size = 18, color = white, align = 'left') {
 }
 
 function tag(c, a, value, color = gold) {
-  c.font = 'bold 16px Arial';
+  const size = compact.matches ? 29 : 16;
+  c.font = 'bold ' + size + 'px Arial';
   const w = c.measureText(value).width + 18;
+  const edge = compact.matches ? 161 : 0;
+  const x = Math.min(W - w / 2 - edge, Math.max(a.x, w / 2 + edge));
   c.fillStyle = '#171a19cf';
-  c.fillRect(a.x - w / 2, a.y - 31, w, 26);
-  text(c, value, a.x, a.y - 12, 16, color, 'center');
+  c.fillRect(x - w / 2, a.y - size - 15, w, size + 10);
+  text(c, value, x, a.y - 12, size, color, 'center');
+}
+
+function label(element, value) {
+  if (element.textContent !== value) element.textContent = value;
+}
+
+function phoneHud(g, warning) {
+  const { p, boss } = g;
+  const hud = document.querySelector('#instruments');
+  const mission = boss.age && boss.hp > 0 ?
+    g.stage.boss + ' ' + Math.ceil(100 * boss.hp / boss.max) + '%' :
+    g.lock ? 'Hold ' + Math.ceil(g.lock / 60) + 's' : g.stage.name;
+  const status = p.ride ? 'Armor ' + p.ride.armor : 'HP ' + p.hp;
+  label(hud.firstElementChild, mission + '\n' + status + ' · ' + g.score);
+  label(hud.lastElementChild, p.ride ? 'Vulcan ∞\nShells ' + p.ride.shells :
+    weapons[p.weapon].name + ' ' + (p.ammo || '∞') + '\nGrenades ' + p.grenades);
+  label(document.querySelector('#notice'), warning || g.notice?.text ||
+    (boss.age && !boss.turret ? 'ARTILLERY DOWN' : ''));
 }
 
 function hud(c, g) {
@@ -44,7 +66,7 @@ function hud(c, g) {
   text(c, String(g.score).padStart(6, '0'), 30, 82, 16);
   if (g.lock) text(c, 'HOLD POSITION   /   ' + Math.ceil(g.lock / 60), W / 2, 41, 20, gold, 'center');
   if (boss.age && boss.hp > 0) {
-    text(c, (g.stage.boss + (boss.turret ? '   /   ARTILLERY' : '   /   TURRET DOWN')).toUpperCase(), W / 2, 38, 19, white, 'center');
+    text(c, (g.stage.boss + (boss.turret ? '   /   ARTILLERY' : '   /   ARTILLERY DOWN')).toUpperCase(), W / 2, 38, 19, white, 'center');
     c.fillStyle = '#231c1b88';
     c.fillRect(W / 2 - 140, 50, 280, 6);
     c.fillStyle = '#f07d42';
@@ -130,24 +152,22 @@ export async function renderer(canvas) {
     c.clearRect(0, 0, W, H);
     v.follow(game);
     level(v, game);
-    for (const h of game.hazards) {
-      c.beginPath();
-      for (let i = 0; i <= 64; i++) {
-        const x = h.x + Math.sin(i * Math.PI / 32) * 2.25;
-        const z = h.z + Math.cos(i * Math.PI / 32) * 2.25;
-        const a = v.project(x, .02, z);
-        if (Math.abs(x) > 7.5 || z < v.z + .5) c.moveTo(a.x, a.y);
-        else c.lineTo(a.x, a.y);
-      }
-      c.strokeStyle = h.life % 16 < 8 ? '#fa4119' : gold;
-      c.lineWidth = 5;
-      c.stroke();
-    }
+    for (const h of game.hazards) v.strike(h, game.p);
     for (const s of game.shots) if (s.type === 'enemy') v.shadow(s.x, s.z, .23, .23);
     actors(v, game);
     v.flush();
     markers(v, game);
-    hud(c, game);
+    const warning = game.hazards.find(h => h.dodge || h.lane !== undefined);
+    let cue;
+    if (warning) {
+      const offset = warning.lane - game.p.x;
+      const safe = Math.abs(offset) <= 1.65;
+      cue = warning.dodge ? 'DODGE  ' + warning.dodge :
+        safe ? 'SAFE LANE' : 'SAFE LANE  ' + (offset < 0 ? 'LEFT' : 'RIGHT');
+      if (!compact.matches) tag(c, { x: W / 2, y: 119 }, cue, safe ? '#88ffbd' : '#ffae70');
+    }
+    if (compact.matches) phoneHud(game, cue);
+    else hud(c, game);
     if (!game.delay && !['playing', 'ready'].includes(game.mode)) overlays(c, game);
   };
 }
