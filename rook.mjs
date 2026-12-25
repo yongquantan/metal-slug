@@ -1,28 +1,8 @@
 import * as T from './vendor/three.mjs';
 
-const olive = 0x80905b, light = 0xa7ae74, dark = 0x35412f, rubber = 0x222321;
-const steel = 0x676356, brass = 0xd6aa54, trim = 0xed6828;
+const olive = 0xa5afa1, light = 0xe2dab9, dark = 0x48545a, rubber = 0x302e2d;
+const steel = 0x938777, brass = 0xeeb657, trim = 0xf27939;
 const pi = Math.PI;
-
-function paint() {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 128;
-  const c = canvas.getContext('2d');
-  c.fillStyle = '#faf8f3';
-  c.fillRect(0, 0, 128, 128);
-  let seed = 17;
-  function rand() {
-    seed = seed * 16807 % 2147483647;
-    return seed / 2147483647;
-  }
-  for (let i = 0; i < 3800; i++) {
-    c.fillStyle = i % 9 ? '#35271121' : '#35271167';
-    c.fillRect(rand() * 128, rand() * 128, i % 9 ? 1 : rand() * 4, 1);
-  }
-  const map = new T.CanvasTexture(canvas);
-  map.colorSpace = T.SRGBColorSpace;
-  return map;
-}
 
 function joint(parent, x, y, z) {
   const pivot = new T.Object3D();
@@ -34,19 +14,22 @@ function joint(parent, x, y, z) {
 // Rook: a sprung belly, independently tracking head and recoiling barrel.
 // Group joints drive three instance batches regardless of the number of plates.
 export class Rook {
-  constructor(scene) {
-    const material = new T.MeshPhongMaterial({ map: paint(), shininess: 18, specular: 0x454032 });
+  constructor(scene, map, software) {
+    const material = software
+      ? new T.MeshPhongMaterial({ map, shininess: 21, specular: 0x877a65 })
+      : new T.MeshStandardMaterial({ map, roughness: .51, metalness: .27, bumpMap: map, bumpScale: .018 });
     this.parts = [];
     const batch = (geometry, count) => {
       const mesh = new T.InstancedMesh(geometry, material, count);
       mesh.frustumCulled = false;
+      mesh.castShadow = mesh.receiveShadow = true;
       mesh.count = 0;
       scene.add(mesh);
       return mesh;
     };
-    const cube = batch(new T.BoxGeometry(), 100);
-    const orb = batch(new T.SphereGeometry(.5, 20, 12), 30);
-    const drum = batch(new T.CylinderGeometry(.5, .5, 1, 14), 100);
+    const cube = batch(new T.BoxGeometry(), 128);
+    const orb = batch(new T.SphereGeometry(.5, software ? 16 : 40, software ? 10 : 24), 32);
+    const drum = batch(new T.CylinderGeometry(.5, .5, 1, software ? 12 : 24), 144);
     this.batches = [cube, orb, drum];
     const part = (parent, mesh, color, x, y, z, w, h, d, rx = 0, rz = 0) => {
       const piece = joint(parent, x, y, z);
@@ -68,6 +51,7 @@ export class Rook {
         part(hub, drum, rubber, 0, 0, 0, .94, .63, .94, 0, pi / 2);
         part(hub, drum, steel, s * .325, 0, 0, .73, .04, .73, 0, pi / 2);
         part(hub, drum, dark, s * .35, 0, 0, .58, .06, .58, 0, pi / 2);
+        part(hub, drum, light, s * .38, 0, 0, .32, .03, .32, 0, pi / 2);
         part(hub, drum, brass, s * .4, 0, 0, .24, .08, .24, 0, pi / 2);
         for (let k = 0; k < 5; k++) {
           const a = k * 2 * pi / 5;
@@ -87,6 +71,8 @@ export class Rook {
       part(hull, orb, 0xff3820, x, 1.02, 1.42, .38, .17, .09);
       part(hull, drum, steel, s * .77, 1.36, 1.09, .22, .81, .22);
       part(hull, drum, rubber, s * .77, 1.78, 1.09, .28, .13, .28);
+      part(hull, drum, steel, s * .77, 1.86, 1.09, .29, .035, .29);
+      part(hull, drum, rubber, s * .77, 1.88, 1.09, .19, .025, .19);
       part(hull, drum, brass, s * .77, 1.58, 1.09, .24, .06, .24);
       part(hull, orb, 0xffd467, x, .96, -1.44, .29, .29, .17);
     }
@@ -97,6 +83,12 @@ export class Rook {
     part(hull, drum, trim, 0, 1.6, 0, 1.91, .08, 1.91);
     const head = this.head = joint(hull, 0, 1.58, 0);
     part(head, orb, olive, 0, .41, 0, 2.2, 1.48, 2.02);
+    part(head, drum, dark, 0, .31, 0, 2.19, .095, 2.04);
+    part(head, drum, steel, 0, .34, 0, 2.21, .034, 2.06);
+    for (let j = 0; j < 16; j++) {
+      const a = j * pi / 8;
+      part(head, drum, light, 1.08 * Math.sin(a), .32, Math.cos(a), .08, .106, .08);
+    }
     part(head, drum, light, 0, 1.12, 0, .87, .14, .87);
     part(head, drum, dark, 0, 1.21, 0, .74, .05, .74);
     part(head, orb, dark, 0, .66, .81, 1.13, .31, .37);

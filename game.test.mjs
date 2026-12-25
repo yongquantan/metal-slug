@@ -212,6 +212,60 @@ test('shell impact can be dodged by retreating in depth', () => {
   }
 });
 
+test('Ironclad leaves a reachable safe lane and punishes standing still', () => {
+  for (const dodge of [true, false]) {
+    const g = new Game();
+    g.load(1, 0);
+    g.gates = [];
+    g.enemies = [g.boss];
+    g.p.z = g.boss.z - 22;
+    g.boss.fire = 1;
+    run(g, 1, ['fire']);
+    assert.equal(g.hazards[0].lane, 4);
+    run(g, 40, dodge ? ['right'] : []);
+    run(g, 25);
+    assert.equal(g.p.hp, dodge ? 6 : 3);
+  }
+});
+
+test('Leviathan changes dodge axes and victory clears artillery warnings', () => {
+  const g = new Game();
+  g.load(2, 0);
+  g.gates = [];
+  g.enemies = [g.boss];
+  g.p.z = g.boss.z - 20;
+  g.boss.fire = 1;
+  run(g, 1, ['fire']);
+  assert.equal(g.hazards[0].dodge, 'RIGHT');
+  run(g, 61);
+  assert.equal(g.hazards[0].dodge, 'FORWARD');
+  g.damage(g.boss, g.boss.hp);
+  assert.equal(g.hazards.length, 0);
+});
+
+test('target assist prefers a sentry to a nearer crate', () => {
+  const g = new Game();
+  g.crate(0, 4);
+  run(g, 1, ['fire']);
+  assert.equal(g.target.type, 'sentry');
+});
+
+test('a blocked dismount keeps the tank, then uses the clear side', () => {
+  const g = new Game();
+  g.board();
+  assert.equal(g.notice.text, 'MOVE CLOSER TO A TANK');
+  g.p.ride = g.tanks[0];
+  g.cover = [];
+  g.crate(-2.15, 0);
+  g.crate(2.15, 0);
+  g.board();
+  assert.equal(g.notice.text, 'MOVE TO CLEAR GROUND');
+  g.cover.pop();
+  g.board();
+  assert.equal(g.p.ride, null);
+  assert.equal(g.p.x, 2.15);
+});
+
 test('pause freezes simulation; losing retries only the current stage', () => {
   const g = new Game();
   g.load(1, 1250);

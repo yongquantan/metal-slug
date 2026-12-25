@@ -12,6 +12,10 @@ export const weapons = {
   shell: { damage: 26 }, grenade: { damage: 15 },
 };
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(v, hi));
+export function muzzleOffset(yaw) {
+  const angle = Math.abs(yaw);
+  return (yaw < 0 ? -1 : 1) * (angle < .32 || angle >= 2.02 ? .41 : angle < 1.15 ? .65 : .86);
+}
 export const range = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z, a.y - b.y);
 const enemyStats = {
@@ -226,7 +230,7 @@ export class Game {
       }
     };
     for (const e of this.enemies) consider(e);
-    if (includeCrates) {
+    if (!best && includeCrates) {
       for (const c of this.cover) if (c.drop || Math.abs(c.x - from.x) < 1.2 && c.z > from.z) consider(c);
     }
     return best;
@@ -249,7 +253,8 @@ export class Game {
     const target = this.target || { x: p.x, y: origin.y, z: p.z + 20 };
     p.yaw = Math.atan2(target.x - p.x, target.z - p.z);
     if ((keys.has('fire') || pressed.has('fire')) && !p.fire) {
-      this.shoot(origin, target, type, type === 'C' ? .32 : .72);
+      const muzzle = type === 'C' ? { ...origin, x: p.x + muzzleOffset(p.yaw), y: p.y + .91 } : origin;
+      this.shoot(muzzle, target, type, type === 'C' ? .32 : .72);
       p.fire = weapons[type].rate;
       this.sound(type === 'C' ? 'rocket' : type === 'pistol' ? 'pistol' : 'gun');
       if (weapons[type].ammo && --p.ammo === 0) {
@@ -266,19 +271,20 @@ export class Game {
     }
   }
 
-  hurt() {
+  hurt(damage = 1) {
     const p = this.p;
     if (p.immune || this.mode !== 'playing') return;
     this.sound('hit');
     this.shake = 4;
     p.immune = 70;
     if (p.ride) {
-      if (--p.ride.armor === 0) {
+      p.ride.armor = Math.max(0, p.ride.armor - damage);
+      if (!p.ride.armor) {
         this.burst(p, 2);
         p.ride = null;
         p.vy = .2;
       }
-    } else if (--p.hp === 0) {
+    } else if ((p.hp = Math.max(0, p.hp - damage)) === 0) {
       this.burst(p);
       this.mode = 'lost';
       this.delay = 35;
@@ -323,7 +329,7 @@ export class Game {
       e.turret = false;
       this.burst({ ...e, y: e.y + 1.6 }, 2);
       this.damage(e, 75);
-      this.announce('GUNNER / TURRET DOWN', 145);
+      this.announce('GUNNER / ARTILLERY DOWN', 145);
     }
     if (range(e, p) < e.r + .35 && Math.abs(p.y + .85 - e.y) < e.r + .55) {
       if (p.ride && !boss) this.damage(e, 30);
@@ -335,12 +341,18 @@ export class Game {
     const target = { x: p.x, y: p.y + .76, z: p.z };
     for (let i = -spread; i <= spread; i++) this.shoot(e, target, 'enemy', boss ? .16 : .115, i * .18);
     if ((boss && e.turret) || e.type === 'brute') {
-      this.hazards.push({ x: p.x, y: .1, z: p.z, life: 70 });
-      if (boss && this.index) {
-        // Ironclad rakes the road crosswise. Leviathan alternates axes.
-        const along = this.index === 2 && e.volley % 2;
-        for (const s of [-1, 1]) {
-          this.hazards.push({ x: p.x + (along ? 0 : 4 * s), y: .1, z: p.z + (along ? 4 * s : 0), life: 78 });
+      if (boss && this.index === 1) {
+        const lane = clamp(p.x + (p.x > 0 ? -4 : 4), -5, 5);
+        this.hazards.push({ lane, x: p.x, y: .1, z: p.z, life: 66 });
+      } else {
+        const along = boss && this.index === 2 && e.volley % 2;
+        const dodge = boss && this.index === 2 ? (along ? (p.x > 0 ? 'LEFT' : 'RIGHT') :
+          (p.z > e.z - 9 ? 'BACK' : 'FORWARD')) : null;
+        this.hazards.push({ x: p.x, y: .1, z: p.z, life: 58, dodge });
+        if (boss && this.index === 2) {
+          for (const s of [-1, 1]) {
+            this.hazards.push({ x: p.x + (along ? 0 : 4 * s), y: .1, z: p.z + (along ? 4 * s : 0), life: 58 });
+          }
         }
       }
     }
@@ -425,6 +437,13 @@ export class Game {
     this.cover = this.cover.filter(c => c.hp > 0);
     this.hazards = this.hazards.filter(h => {
       if (--h.life) return true;
+      if (h.lane !== undefined) {
+        for (let x = -6; x <= 6; x += 2) {
+          if (Math.abs(x - h.lane) > 1.65) this.burst({ ...h, x, z: this.p.z });
+        }
+        if (Math.abs(this.p.x - h.lane) > 1.65) this.hurt(3);
+        return false;
+      }
       this.burst(h, 2);
       if (range(h, this.p) < 2.25 && this.p.y < 1.3) this.hurt();
       return false;
